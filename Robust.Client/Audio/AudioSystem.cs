@@ -7,11 +7,14 @@ using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Client.ResourceManagement;
+using Robust.Client.Audio.Sources;
 using Robust.Shared;
 using Robust.Shared.Audio;
+using Robust.Shared.Audio.AudioLoading;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.Audio.Sources;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.ContentPack;
 using Robust.Shared.Exceptions;
 using Robust.Shared.GameObjects;
 using Robust.Shared.IoC;
@@ -37,6 +40,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
     [Dependency] private IReplayRecordingManager _replayRecording = default!;
     [Dependency] private IEyeManager _eyeManager = default!;
     [Dependency] private IResourceCache _resourceCache = default!;
+    [Dependency] private IResourceManager _resourceManager = default!;
     [Dependency] private IParallelManager _parMan = default!;
     [Dependency] private IRuntimeLog _runtimeLog = default!;
     [Dependency] private IAudioInternal _audio = default!;
@@ -155,15 +159,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
 
         ApplyAudioParams(component.Params, component);
         component.Source.Global = component.Global;
-
-        if (TryComp<AudioAuxiliaryComponent>(component.Auxiliary, out var auxComp))
-        {
-            component.Source.SetAuxiliary(auxComp.Auxiliary);
-        }
-        else
-        {
-            component.Source.SetAuxiliary(null);
-        }
+        ApplySourceEffect(component);
 
         switch (component.State)
         {
@@ -271,6 +267,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
         // Need to set all initial data for first frame.
         ApplyAudioParams(component.Params, component);
         component.Source.Global = component.Global;
+        ApplySourceEffect(component);
 
         // Don't play until first frame so occlusion etc. are correct.
         component.Gain = 0f;
@@ -580,7 +577,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
     /// <param name="audioParams"></param>
     public (EntityUid Entity, AudioComponent Component)? PlayGlobal(AudioStream stream, ResolvedSoundSpecifier? specifier, AudioParams? audioParams = null)
     {
-        var (entity, component) = CreateAndStartPlayingStream(audioParams, specifier, stream);
+        var (entity, component) = CreateAndStartPlayingStream(audioParams, specifier, stream, applyEnvironment: false);
         component.Global = true;
         component.Source.Global = true;
         DirtyField(entity, component, nameof(AudioComponent.Global));
@@ -624,8 +621,11 @@ public sealed partial class AudioSystem : SharedAudioSystem
             return null;
         }
 
-        var playing = CreateAndStartPlayingStream(audioParams, specifier, stream);
-        _xformSys.SetCoordinates(playing.Entity, new EntityCoordinates(entity, Vector2.Zero));
+        var playing = CreateAndStartPlayingStream(
+            audioParams,
+            specifier,
+            stream,
+            coordinates: new EntityCoordinates(entity, Vector2.Zero));
 
         // Since we're playing the sound immediately in the middle of a tick, we need to force ProcessStream -now-
         // to set occlusion/position/velocity etc
@@ -673,8 +673,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
             return null;
         }
 
-        var playing = CreateAndStartPlayingStream(audioParams, specifier, stream);
-        _xformSys.SetCoordinates(playing.Entity, coordinates);
+        var playing = CreateAndStartPlayingStream(audioParams, specifier, stream, coordinates: coordinates);
 
         // see PlayEntity for why this is necessary
         ProcessStream(playing.Entity, playing.Component, Transform(playing.Entity), GetListenerCoordinates());
@@ -722,6 +721,32 @@ public sealed partial class AudioSystem : SharedAudioSystem
         return PlayGlobal(specifier, audioParams);
     }
 
+    public TimeSpan GetAudioFileLength(string filename)
+    {
+        return GetAudioLength(filename);
+    }
+
+    public (EntityUid Entity, AudioComponent Component)? PlayGlobalStreamed(string filename, AudioParams? audioParams = null)
+    {
+        var path = new ResPath(filename);
+        if (path.Extension != "ogg")
+        {
+            return PlayGlobal(new ResolvedPathSpecifier(path), audioParams);
+        }
+
+        var source = _audio.CreateBufferedAudioSource(4, floatAudio: true);
+        if (source == null)
+            return null;
+
+        var audioP = audioParams ?? AudioParams.Default;
+        var entity = SetupAudio(new ResolvedPathSpecifier(path), audioP, initialize: false, applyEnvironment: false);
+        entity.Comp.Source = new OggStreamingAudioSource((AudioManager) _audio, _resourceManager, path, source);
+        entity.Comp.Loaded = true;
+        EntityManager.InitializeAndStartEntity(entity);
+        entity.Comp.Source.StartPlaying();
+        return (entity, entity.Comp);
+    }
+
     /// <inheritdoc />
     public override (EntityUid Entity, AudioComponent Component)? PlayEntity(ResolvedSoundSpecifier? specifier, ICommonSession recipient, EntityUid uid, AudioParams? audioParams = null)
     {
@@ -746,10 +771,21 @@ public sealed partial class AudioSystem : SharedAudioSystem
         return PlayStatic(specifier, coordinates, audioParams);
     }
 
-    private (EntityUid Entity, AudioComponent Component) CreateAndStartPlayingStream(AudioParams? audioParams, ResolvedSoundSpecifier? specifier, AudioStream stream)
+    private (EntityUid Entity, AudioComponent Component) CreateAndStartPlayingStream(
+        AudioParams? audioParams,
+        ResolvedSoundSpecifier? specifier,
+        AudioStream stream,
+        EntityCoordinates? coordinates = null,
+        bool applyEnvironment = true)
     {
         var audioP = audioParams ?? AudioParams.Default;
-        var entity = SetupAudio(specifier, audioP, initialize: false, length: stream.Length);
+        var entity = SetupAudio(
+            specifier,
+            audioP,
+            initialize: false,
+            length: stream.Length,
+            coordinates: coordinates,
+            applyEnvironment: applyEnvironment);
         LoadStream(entity, stream);
         EntityManager.InitializeAndStartEntity(entity);
         var comp = entity.Comp;
@@ -792,7 +828,13 @@ public sealed partial class AudioSystem : SharedAudioSystem
 
     protected override TimeSpan GetAudioLengthImpl(string filename)
     {
-        return _resourceCache.GetResource<AudioResource>(filename).AudioStream.Length;
+        var path = new ResPath(filename);
+
+        if (_resourceCache.TryGetCachedResource(path, out AudioResource? audio))
+            return audio.AudioStream.Length;
+
+        using var stream = _resourceManager.ContentFileRead(path);
+        return AudioLoader.LoadAudioMetadata(stream, filename).Length;
     }
 
     private void LogAudioPlaybackOnInvalidEntity(ResolvedSoundSpecifier? specifier, EntityUid entityId)
