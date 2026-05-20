@@ -146,7 +146,6 @@ namespace Robust.Client
             deps.Register<IFontManager, FontManager>();
             deps.Register<IFontManagerInternal, FontManager>();
             deps.Register<IEyeManager, EyeManager>();
-            deps.Register<IPlacementManager, PlacementManager>();
             deps.Register<IOverlayManager, OverlayManager>();
             deps.Register<IOverlayManagerInternal, OverlayManager>();
             deps.Register<IViewVariablesManager, ClientViewVariablesManager>();

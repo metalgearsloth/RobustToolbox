@@ -1,5 +1,8 @@
 using System.Numerics;
+using Robust.Client.Map;
 using Robust.Shared.Graphics;
+using Robust.Shared.IoC;
+using Robust.Shared.Map;
 using Robust.Shared.Maths;
 
 namespace Robust.Client.Graphics
@@ -131,6 +134,35 @@ namespace Robust.Client.Graphics
             CheckDisposed();
 
             DrawTextureRectRegion(texture, in quad, modulate);
+        }
+
+        /// <summary>
+        /// Draws a tile definition to the world using the first atlas variant.
+        /// </summary>
+        public void DrawTile(ITileDefinition tileDef, in Box2Rotated quad, Color? modulate = null)
+        {
+            CheckDisposed();
+
+            if (tileDef.Sprite == null)
+                return;
+
+            var tileDefs = IoCManager.Resolve<IClydeTileDefinitionManager>();
+            var texture = tileDefs.TileTextureAtlas;
+            var regions = tileDefs.TileAtlasRegion(tileDef.TileId);
+
+            if (regions == null || regions.Length == 0)
+                return;
+
+            DrawTextureRectRegion(texture, in quad, modulate, ToSubRegion(regions[0], texture.Size));
+        }
+
+        private static UIBox2 ToSubRegion(Box2 region, Vector2 textureSize)
+        {
+            return new UIBox2(
+                region.Left * textureSize.X,
+                (1f - region.Top) * textureSize.Y,
+                region.Right * textureSize.X,
+                (1f - region.Bottom) * textureSize.Y);
         }
     }
 }

@@ -1,4 +1,5 @@
-﻿using Robust.Shared.GameObjects;
+using System.Collections.Generic;
+using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
 
@@ -23,15 +24,15 @@ public readonly struct PlacementEntityEvent
     }
 }
 
-public readonly struct PlacementTileEvent
+public readonly struct PlacementTileEvents
 {
     public readonly int TileType;
 
-    public readonly EntityCoordinates Coordinates;
+    public readonly IReadOnlyList<EntityCoordinates> Coordinates;
 
     public readonly NetUserId? PlacerNetUserId;
 
-    public PlacementTileEvent(int tileType, EntityCoordinates coordinates, NetUserId? placerNetUserId)
+    public PlacementTileEvents(int tileType, IReadOnlyList<EntityCoordinates> coordinates, NetUserId? placerNetUserId)
     {
         TileType = tileType;
         Coordinates = coordinates;

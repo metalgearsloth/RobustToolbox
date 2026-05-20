@@ -4,6 +4,10 @@ using NUnit.Framework;
 using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
+using Robust.Shared;
+using Robust.Shared.Audio.Effects;
+using Robust.Shared.Audio.Sources;
+using Robust.Shared.Configuration;
 using Robust.Shared.Input;
 using Robust.Shared.IoC;
 using Robust.Shared.Map;
@@ -17,11 +21,13 @@ namespace Robust.UnitTesting.Client.UserInterface
         public override UnitTestProject Project => UnitTestProject.Client;
 
         private IUserInterfaceManagerInternal _userInterfaceManager = default!;
+        private IConfigurationManager _cfg = default!;
 
         [OneTimeSetUp]
         public void Setup()
         {
             _userInterfaceManager = IoCManager.Resolve<IUserInterfaceManagerInternal>();
+            _cfg = IoCManager.Resolve<IConfigurationManager>();
             _userInterfaceManager.InitializeTesting();
         }
 
@@ -273,11 +279,127 @@ namespace Robust.UnitTesting.Client.UserInterface
             window.Orphan();
         }
 
+        [Test]
+        public void TestButtonHoverAndClickSounds()
+        {
+            _cfg.SetCVar(CVars.InterfaceAudio, true);
+
+            var hover = new TestAudioSource();
+            var click = new TestAudioSource();
+            _userInterfaceManager.SetHoverSound(hover);
+            _userInterfaceManager.SetClickSound(click);
+
+            var button = new TestButton
+            {
+                MinSize = new Vector2(50, 50),
+                MouseFilter = Control.MouseFilterMode.Stop
+            };
+
+            _userInterfaceManager.RootControl.AddChild(button);
+            _userInterfaceManager.RootControl.Arrange(new UIBox2(0, 0, 50, 50));
+
+            button.TriggerMouseEntered();
+
+            var pos = new ScreenCoordinates(30, 30, WindowId.Main);
+            var clickEvent = new GUIBoundKeyEventArgs(
+                EngineKeyFunctions.UIClick,
+                BoundKeyState.Down,
+                pos,
+                true,
+                pos.Position - button.GlobalPosition,
+                pos.Position - button.GlobalPixelPosition);
+
+            button.KeyBindDown(clickEvent);
+            button.KeyBindUp(clickEvent);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(hover.RestartCount, Is.EqualTo(1));
+                Assert.That(click.RestartCount, Is.EqualTo(1));
+            });
+
+            button.Orphan();
+        }
+
+        [Test]
+        public void TestInterfaceAudioCVarDisablesHoverAndClickSounds()
+        {
+            _cfg.SetCVar(CVars.InterfaceAudio, false);
+
+            var hover = new TestAudioSource();
+            var click = new TestAudioSource();
+            _userInterfaceManager.SetHoverSound(hover);
+            _userInterfaceManager.SetClickSound(click);
+
+            _userInterfaceManager.HoverSound();
+            _userInterfaceManager.ClickSound();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(hover.RestartCount, Is.EqualTo(0));
+                Assert.That(click.RestartCount, Is.EqualTo(0));
+            });
+
+            _cfg.SetCVar(CVars.InterfaceAudio, true);
+        }
+
         private sealed class TestWindow : BaseWindow
         {
             protected override DragMode GetDragModeFor(Vector2 relativeMousePos)
             {
                 return DragMode.None;
+            }
+        }
+
+        private sealed class TestButton : BaseButton
+        {
+            public void TriggerMouseEntered()
+            {
+                MouseEntered();
+            }
+        }
+
+        private sealed class TestAudioSource : IAudioSource
+        {
+            public int RestartCount { get; private set; }
+
+            public void Pause()
+            {
+            }
+
+            public void StartPlaying()
+            {
+            }
+
+            public void StopPlaying()
+            {
+            }
+
+            public void Restart()
+            {
+                RestartCount++;
+            }
+
+            public bool Playing { get; set; }
+            public bool Looping { get; set; }
+            public bool Global { get; set; }
+            public Vector2 Position { get; set; }
+            public float Pitch { get; set; }
+            public float Volume { get; set; }
+            public float Gain { get; set; }
+            public float MaxDistance { get; set; }
+            public float RolloffFactor { get; set; }
+            public float ReferenceDistance { get; set; }
+            public float Occlusion { get; set; }
+            public float PlaybackPosition { get; set; }
+            public Vector2 Velocity { get; set; }
+
+            public void SetAuxiliary(IAuxiliaryAudio? audio)
+            {
+            }
+
+            public void Dispose()
+            {
             }
         }
     }

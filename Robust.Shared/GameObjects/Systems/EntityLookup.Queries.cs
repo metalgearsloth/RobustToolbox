@@ -489,6 +489,16 @@ public sealed partial class EntityLookupSystem
         return result;
     }
 
+    public bool AnyEntitiesIntersecting(TileRef tileRef, LookupFlags flags = DefaultFlags)
+    {
+        var mapId = _transform.GetMapCoordinates(tileRef.GridUid).MapId;
+
+        if (mapId == MapId.Nullspace)
+            return false;
+
+        return AnyEntitiesIntersecting(mapId, GetWorldBounds(tileRef), flags);
+    }
+
     public HashSet<EntityUid> GetEntitiesIntersecting(MapId mapId, Box2Rotated worldBounds, LookupFlags flags = DefaultFlags)
     {
         var intersecting = new HashSet<EntityUid>();

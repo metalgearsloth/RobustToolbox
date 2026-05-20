@@ -62,7 +62,6 @@ namespace Robust.Server
             deps.Register<IEntityManager, ServerEntityManager>();
             deps.Register<IEntityNetworkManager, ServerEntityManager>();
             deps.Register<IServerEntityNetworkManager, ServerEntityManager>();
-            deps.Register<IPlacementManager, PlacementManager>();
             deps.Register<IPlayerManager, PlayerManager>();
             deps.Register<ISharedPlayerManager, PlayerManager>();
             deps.Register<IPrototypeManager, ServerPrototypeManager>();
