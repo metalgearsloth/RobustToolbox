@@ -68,6 +68,11 @@ internal sealed class AudioSource : BaseAudioSource
 
     protected override void Dispose(bool disposing)
     {
+        if (SourceHandle == -1)
+            return;
+
+        Master.ReleaseAudioStream(SourceStream);
+
         if (!disposing)
         {
             // We can't run this code inside the finalizer thread so tell Clyde to clear it up later.

@@ -4,6 +4,7 @@ namespace Robust.Shared.Audio.Sources;
 
 internal interface IBufferedAudioSource : IAudioSource
 {
+    bool Mono { get; set; }
     int SampleRate { get; set; }
     int GetNumberOfBuffersProcessed();
     void GetBuffersProcessed(Span<int> handles);

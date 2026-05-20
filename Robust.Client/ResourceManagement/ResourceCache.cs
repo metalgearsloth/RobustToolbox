@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Robust.Client.Audio;
+using Robust.Shared;
 using Robust.Shared.ContentPack;
 using Robust.Shared.IoC;
 using Robust.Shared.Utility;
@@ -18,6 +19,7 @@ internal sealed partial class ResourceCache : ResourceManager, IResourceCacheInt
 {
     private readonly Dictionary<Type, TypeData> _cachedResources = new();
     private readonly Dictionary<Type, BaseResource> _fallbacks = new();
+    private readonly Dictionary<ResPath, AudioCacheMode> _audioCacheModes = new();
 
     public T GetResource<T>(string path, bool useFallback = true) where T : BaseResource, new()
     {
@@ -37,6 +39,7 @@ internal sealed partial class ResourceCache : ResourceManager, IResourceCacheInt
         {
             var dependencies = IoCManager.Instance!;
             resource.Load(dependencies, path);
+            OnResourceLoaded(path, resource);
             cache.Resources[path] = resource;
             return resource;
         }
@@ -83,6 +86,7 @@ internal sealed partial class ResourceCache : ResourceManager, IResourceCacheInt
             var dependencies = IoCManager.Instance!;
             _resource.Load(dependencies, path);
             resource = _resource;
+            OnResourceLoaded(path, resource);
             cache.Resources[path] = resource;
             return true;
         }
@@ -100,10 +104,41 @@ internal sealed partial class ResourceCache : ResourceManager, IResourceCacheInt
         }
     }
 
+    public bool TryGetCachedResource<T>(string path, [NotNullWhen(true)] out T? resource) where T : BaseResource, new()
+    {
+        return TryGetCachedResource(new ResPath(path), out resource);
+    }
+
+    public bool TryGetCachedResource<T>(ResPath path, [NotNullWhen(true)] out T? resource) where T : BaseResource, new()
+    {
+        var cache = GetTypeData<T>();
+        if (cache.Resources.TryGetValue(path, out var cached))
+        {
+            resource = (T) cached;
+            return true;
+        }
+
+        resource = null;
+        return false;
+    }
+
     public bool TryGetResource(AudioStream stream, [NotNullWhen(true)] out AudioResource? resource)
     {
         resource = new AudioResource(stream);
         return true;
+    }
+
+    public void SetAudioCacheMode(string path, AudioCacheMode mode)
+    {
+        SetAudioCacheMode(new ResPath(path), mode);
+    }
+
+    public void SetAudioCacheMode(ResPath path, AudioCacheMode mode)
+    {
+        _audioCacheModes[path] = mode;
+
+        if (TryGetCachedResource<AudioResource>(path, out var resource))
+            resource.SetCacheMode(mode);
     }
 
     public bool TryRemoveResource<T>(string path) where T : BaseResource, IBaseResource, new()
@@ -249,6 +284,102 @@ internal sealed partial class ResourceCache : ResourceManager, IResourceCacheInt
     public void RsiLoaded(RsiLoadedEventArgs eventArgs)
     {
         OnRsiLoaded?.Invoke(eventArgs);
+    }
+
+    public void TrimManagedAudioResources(bool force = false)
+    {
+        var lifetimeSeconds = _configurationManager.GetCVar(CVars.AudioManagedCacheLifetime);
+        if (!force && lifetimeSeconds <= 0f)
+            return;
+
+        var now = DateTime.UtcNow;
+        var audioResources = GetTypeData<AudioResource>().Resources;
+        List<KeyValuePair<ResPath, AudioResource>>? candidates = null;
+
+        foreach (var (path, resource) in audioResources)
+        {
+            if (resource is not AudioResource audio ||
+                audio.CacheMode != AudioCacheMode.SessionManaged ||
+                audio.ActiveUsers != 0)
+            {
+                continue;
+            }
+
+            if (!force && now - audio.LastUsedUtc < TimeSpan.FromSeconds(lifetimeSeconds))
+                continue;
+
+            candidates ??= new();
+            candidates.Add(new(path, audio));
+        }
+
+        if (candidates == null || candidates.Count == 0)
+            return;
+
+        candidates.Sort(static (a, b) => a.Value.LastUsedUtc.CompareTo(b.Value.LastUsedUtc));
+
+        var toRemove = force ? 1 : candidates.Count;
+        for (var i = 0; i < toRemove; i++)
+        {
+            var (path, audio) = candidates[i];
+            if (!audioResources.Remove(path))
+                continue;
+
+            audio.Dispose();
+        }
+    }
+
+    public void UnloadDisconnectedAudioResources()
+    {
+        var audioResources = GetTypeData<AudioResource>().Resources;
+        List<KeyValuePair<ResPath, AudioResource>>? toRemove = null;
+
+        foreach (var (path, resource) in audioResources)
+        {
+            if (resource is not AudioResource audio ||
+                audio.CacheMode == AudioCacheMode.Client)
+            {
+                continue;
+            }
+
+            toRemove ??= new();
+            toRemove.Add(new(path, audio));
+        }
+
+        if (toRemove == null)
+            return;
+
+        foreach (var (path, audio) in toRemove)
+        {
+            if (!audioResources.Remove(path))
+                continue;
+
+            audio.Dispose();
+        }
+    }
+
+    public void UnloadAllAudioResources()
+    {
+        var audioResources = GetTypeData<AudioResource>().Resources;
+        if (audioResources.Count == 0)
+            return;
+
+        foreach (var audio in audioResources.Values.Cast<AudioResource>().ToArray())
+        {
+            audio.Dispose();
+        }
+
+        audioResources.Clear();
+    }
+
+    private void OnResourceLoaded(ResPath path, BaseResource resource)
+    {
+        if (resource is not AudioResource audio)
+            return;
+
+        if (_audioCacheModes.TryGetValue(path, out var mode))
+            audio.SetCacheMode(mode);
+
+        audio.AttachToPath(path);
     }
 
     private sealed class TypeData

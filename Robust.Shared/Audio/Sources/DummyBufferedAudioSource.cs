@@ -8,6 +8,7 @@ namespace Robust.Shared.Audio.Sources
     internal sealed class DummyBufferedAudioSource : DummyAudioSource, IBufferedAudioSource
     {
         public new static DummyBufferedAudioSource Instance { get; } = new();
+        public bool Mono { get; set; } = true;
         public int SampleRate { get; set; } = 0;
 
         public void WriteBuffer(int handle, ReadOnlySpan<ushort> data)

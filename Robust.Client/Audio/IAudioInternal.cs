@@ -13,6 +13,8 @@ namespace Robust.Client.Audio;
 /// </summary>
 internal interface IAudioInternal : IAudioManager
 {
+    event Action? AudioContextReset;
+
     void InitializePostWindowing();
     void Shutdown();
 
@@ -50,6 +52,11 @@ internal interface IAudioInternal : IAudioManager
     /// Stops all audio from playing.
     /// </summary>
     void StopAllAudio();
+
+    /// <summary>
+    /// Disposes all non-interface audio sources after a server disconnect.
+    /// </summary>
+    void UnloadDisconnectedAudio();
 
     /// <summary>
     /// Sets the Z-offset for the audio listener.

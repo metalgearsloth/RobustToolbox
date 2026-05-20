@@ -26,7 +26,17 @@ public interface IResourceCache : IResourceManager
     bool TryGetResource<T>(ResPath path, [NotNullWhen(true)] out T? resource)
         where T : BaseResource, new();
 
+    bool TryGetCachedResource<T>(string path, [NotNullWhen(true)] out T? resource)
+        where T : BaseResource, new();
+
+    bool TryGetCachedResource<T>(ResPath path, [NotNullWhen(true)] out T? resource)
+        where T : BaseResource, new();
+
     bool TryGetResource(AudioStream stream, [NotNullWhen(true)] out AudioResource? resource);
+
+    void SetAudioCacheMode(string path, AudioCacheMode mode);
+
+    void SetAudioCacheMode(ResPath path, AudioCacheMode mode);
 
     bool TryRemoveResource<T>(string path) where T : BaseResource, IBaseResource, new();
 

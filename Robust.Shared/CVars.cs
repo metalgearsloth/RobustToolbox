@@ -1292,7 +1292,7 @@ namespace Robust.Shared
         /// Audio device to try to output audio to by default.
         /// </summary>
         public static readonly CVarDef<string> AudioDevice =
-            CVarDef.Create("audio.device", string.Empty, CVar.CLIENTONLY);
+            CVarDef.Create("audio.device", string.Empty, CVar.CLIENTONLY | CVar.ARCHIVE);
 
         /// <summary>
         /// Master volume for audio output.
@@ -1318,6 +1318,13 @@ namespace Robust.Shared
         /// </summary>
         public static readonly CVarDef<int> AudioTickRate =
             CVarDef.Create("audio.tick_rate", 30, CVar.CLIENTONLY);
+
+        /// <summary>
+        /// How long managed audio resources may stay idle in the cache before being evicted.
+        /// Set to 0 or less to disable time-based eviction.
+        /// </summary>
+        public static readonly CVarDef<float> AudioManagedCacheLifetime =
+            CVarDef.Create("audio.managed_cache_lifetime", 180f, CVar.CLIENTONLY | CVar.ARCHIVE);
 
         public static readonly CVarDef<float> AudioZOffset =
             CVarDef.Create("audio.z_offset", -5f, CVar.REPLICATED);

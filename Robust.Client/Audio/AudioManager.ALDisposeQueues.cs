@@ -13,6 +13,18 @@ internal partial class AudioManager
 
     public void FlushALDisposeQueues()
     {
+        if (_streamingSources.Count > 0)
+        {
+            _streamingSources.RemoveWhere(source =>
+            {
+                if (source.Disposed)
+                    return true;
+
+                source.Pump();
+                return source.Disposed;
+            });
+        }
+
         // Clear out finalized audio sources.
         while (_sourceDisposeQueue.TryDequeue(out var handles))
         {
@@ -39,6 +51,8 @@ internal partial class AudioManager
             AL.DeleteBuffer(handle);
             _checkAlError();
         }
+
+        _cache.TrimManagedAudioResources();
     }
 
     internal void DeleteSourceOnMainThread(int sourceHandle, int filterHandle)

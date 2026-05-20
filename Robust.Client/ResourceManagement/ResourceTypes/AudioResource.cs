@@ -9,7 +9,7 @@ using Robust.Shared.Utility;
 
 namespace Robust.Client.ResourceManagement;
 
-public sealed class AudioResource : BaseResource
+public sealed class AudioResource : BaseResource, IBaseResource
 {
     // from: https://en.wikipedia.org/wiki/List_of_file_signatures
     private static readonly byte[] OggSignature = "OggS"u8.ToArray();
@@ -18,11 +18,20 @@ public sealed class AudioResource : BaseResource
     private static readonly byte[] WavSignature = "WAVE"u8.ToArray();
     private const int MaxSignatureLength = 12; // RIFF????WAVE
 
+    public static bool CanBeRemoved => true;
+
     public AudioStream AudioStream { get; private set; } = default!;
+    public AudioCacheMode CacheMode { get; private set; } = AudioCacheMode.Session;
+    public DateTime LastUsedUtc { get; private set; } = DateTime.UtcNow;
+    public int ActiveUsers => _activeUsers;
+
+    private int _activeUsers;
 
     public void Load(AudioStream stream)
     {
         AudioStream = stream;
+        AudioStream.ResourceOwner = this;
+        Touch();
     }
 
     public override void Load(IDependencyCollection dependencies, ResPath path)
@@ -53,6 +62,9 @@ public sealed class AudioResource : BaseResource
         {
             throw new NotSupportedException("Unable to load audio files outside of ogg Vorbis or PCM wav");
         }
+
+        AudioStream.ResourceOwner = this;
+        Touch();
     }
 
     public override void Reload(IDependencyCollection dependencies, ResPath path, CancellationToken ct = default)
@@ -71,5 +83,37 @@ public sealed class AudioResource : BaseResource
     public static implicit operator AudioStream(AudioResource res)
     {
         return res.AudioStream;
+    }
+
+    internal void AttachToPath(ResPath path)
+    {
+    }
+
+    internal void SetCacheMode(AudioCacheMode mode)
+    {
+        CacheMode = mode;
+    }
+
+    internal void Acquire()
+    {
+        Interlocked.Increment(ref _activeUsers);
+        Touch();
+    }
+
+    internal void Release()
+    {
+        Interlocked.Decrement(ref _activeUsers);
+        Touch();
+    }
+
+    internal void Touch()
+    {
+        LastUsedUtc = DateTime.UtcNow;
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        AudioStream.Dispose();
     }
 }

@@ -1,10 +1,12 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using OpenTK.Audio.OpenAL;
 using Robust.Client.Audio.Sources;
 using Robust.Client.Graphics;
+using Robust.Client.ResourceManagement;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.AudioLoading;
 using Robust.Shared.Audio.Sources;
@@ -45,19 +47,10 @@ internal partial class AudioManager
 
     public void Shutdown()
     {
+        _audioInitialized = false;
         DisposeAllAudio();
-
-        if (_openALContext != ALContext.Null)
-        {
-            ALC.MakeContextCurrent(ALContext.Null);
-
-            ALC.DestroyContext(_openALContext);
-        }
-
-        if (_openALDevice != IntPtr.Zero)
-        {
-            ALC.CloseDevice(_openALDevice);
-        }
+        FlushALDisposeQueues();
+        TeardownAudioBackend();
     }
 
     /// <inheritdoc/>
@@ -289,25 +282,94 @@ internal partial class AudioManager
         _audioSources.Remove(handle);
     }
 
+    internal void ReleaseAudioStream(AudioStream stream)
+    {
+        stream.ResourceOwner?.Release();
+    }
+
     internal void RemoveBufferedAudioSource(int handle)
     {
         _bufferedAudioSources.Remove(handle);
     }
 
+    private int GetTrackedSourceCount()
+    {
+        return _audioSources.Count + _bufferedAudioSources.Count;
+    }
+
+    private bool EnsureSourceCapacity(int additionalSources = 1)
+    {
+        if (_maxSourceCount == int.MaxValue)
+            return true;
+
+        FlushALDisposeQueues();
+
+        while (GetTrackedSourceCount() + additionalSources > _maxSourceCount)
+        {
+            if (!TryReclaimStoppedSource())
+                return false;
+        }
+
+        return true;
+    }
+
+    private bool TryReclaimStoppedSource()
+    {
+        foreach (var source in _audioSources.Values.ToArray())
+        {
+            if (!source.TryGetTarget(out var target) || target.Playing)
+                continue;
+
+            target.Dispose();
+            return true;
+        }
+
+        foreach (var source in _bufferedAudioSources.Values.ToArray())
+        {
+            if (!source.TryGetTarget(out var target) || target.Playing)
+                continue;
+
+            target.Dispose();
+            return true;
+        }
+
+        return false;
+    }
+
     public IAudioSource? CreateAudioSource(AudioStream stream)
     {
+        if (!EnsureSourceCapacity())
+        {
+            _cache.TrimManagedAudioResources(force: true);
+            OpenALSawmill.Error("Failed to reserve source before allocation. Too many simultaneous audio streams? {0}", Environment.StackTrace);
+            return null;
+        }
+
         var source = AL.GenSource();
 
         if (!AL.IsSource(source))
         {
-            OpenALSawmill.Error("Failed to generate source. Too many simultaneous audio streams? {0}", Environment.StackTrace);
-            return null;
+            if (!TryReclaimStoppedSource())
+            {
+                _cache.TrimManagedAudioResources(force: true);
+                OpenALSawmill.Error("Failed to generate source. Too many simultaneous audio streams? {0}", Environment.StackTrace);
+                return null;
+            }
+
+            source = AL.GenSource();
+            if (!AL.IsSource(source))
+            {
+                _cache.TrimManagedAudioResources(force: true);
+                OpenALSawmill.Error("Failed to generate source after reclaim. Too many simultaneous audio streams? {0}", Environment.StackTrace);
+                return null;
+            }
         }
 
         // ReSharper disable once PossibleInvalidOperationException
         // TODO: This really shouldn't be indexing based on the ClydeHandle...
         AL.Source(source, ALSourcei.Buffer, _audioSampleBuffers[stream.BufferId].BufferHandle);
 
+        stream.ResourceOwner?.Acquire();
         var audioSource = new AudioSource(this, source, stream);
         _audioSources.Add(source, new WeakReference<BaseAudioSource>(audioSource));
         ApplyDefaultParams(audioSource);
@@ -317,12 +379,28 @@ internal partial class AudioManager
     /// <inheritdoc/>
     IBufferedAudioSource? IAudioInternal.CreateBufferedAudioSource(int buffers, bool floatAudio)
     {
+        if (!EnsureSourceCapacity())
+        {
+            OpenALSawmill.Error("Failed to reserve buffered source before allocation. Too many simultaneous audio streams? {0}", Environment.StackTrace);
+            return null;
+        }
+
         var source = AL.GenSource();
 
         if (!AL.IsSource(source))
         {
-            OpenALSawmill.Error("Failed to generate source. Too many simultaneous audio streams? {0}", Environment.StackTrace);
-            return null;
+            if (!TryReclaimStoppedSource())
+            {
+                OpenALSawmill.Error("Failed to generate source. Too many simultaneous audio streams? {0}", Environment.StackTrace);
+                return null;
+            }
+
+            source = AL.GenSource();
+            if (!AL.IsSource(source))
+            {
+                OpenALSawmill.Error("Failed to generate buffered source after reclaim. Too many simultaneous audio streams? {0}", Environment.StackTrace);
+                return null;
+            }
         }
 
         // ReSharper disable once PossibleInvalidOperationException
@@ -364,7 +442,7 @@ internal partial class AudioManager
     public void DisposeAllAudio()
     {
         // TODO: Do we even need to stop?
-        foreach (var source in _audioSources.Values)
+        foreach (var source in _audioSources.Values.ToArray())
         {
             if (source.TryGetTarget(out var target))
             {
@@ -374,7 +452,12 @@ internal partial class AudioManager
 
         _audioSources.Clear();
 
-        foreach (var source in _bufferedAudioSources.Values)
+        foreach (var streamingSource in _streamingSources.ToArray())
+        {
+            streamingSource.Dispose();
+        }
+
+        foreach (var source in _bufferedAudioSources.Values.ToArray())
         {
             if (source.TryGetTarget(out var target))
             {
@@ -390,5 +473,31 @@ internal partial class AudioManager
         }
 
         _audioSampleBuffers.Clear();
+    }
+
+    public void UnloadDisconnectedAudio()
+    {
+        foreach (var source in _audioSources.Values.ToArray())
+        {
+            if (!source.TryGetTarget(out var target) ||
+                target is not Sources.AudioSource audioSource ||
+                audioSource.SourceStream.ResourceOwner?.CacheMode == AudioCacheMode.Client)
+            {
+                continue;
+            }
+
+            target.Dispose();
+        }
+
+        foreach (var streamingSource in _streamingSources.ToArray())
+        {
+            streamingSource.Dispose();
+        }
+
+        foreach (var source in _bufferedAudioSources.Values.ToArray())
+        {
+            if (source.TryGetTarget(out var target))
+                target.Dispose();
+        }
     }
 }

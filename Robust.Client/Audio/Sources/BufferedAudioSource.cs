@@ -10,7 +10,7 @@ internal sealed class BufferedAudioSource : BaseAudioSource, IBufferedAudioSourc
     private int[] BufferHandles;
     private Dictionary<int, int> BufferMap = new();
     private readonly AudioManager _master;
-    private bool _mono = true;
+    public bool Mono { get; set; } = true;
     private bool _float = false;
 
     public int SampleRate { get; set; } = 44100;
@@ -133,8 +133,8 @@ internal sealed class BufferedAudioSource : BaseAudioSource, IBufferedAudioSourc
 
         fixed (ushort* ptr = data)
         {
-            AL.BufferData(BufferHandles[handle], _mono ? ALFormat.Mono16 : ALFormat.Stereo16, (IntPtr) ptr,
-                _mono ? data.Length / 2 * sizeof(ushort) : data.Length * sizeof(ushort), SampleRate);
+            AL.BufferData(BufferHandles[handle], Mono ? ALFormat.Mono16 : ALFormat.Stereo16, (IntPtr) ptr,
+                Mono ? data.Length / 2 * sizeof(ushort) : data.Length * sizeof(ushort), SampleRate);
         }
     }
 
@@ -153,8 +153,8 @@ internal sealed class BufferedAudioSource : BaseAudioSource, IBufferedAudioSourc
 
         fixed (float* ptr = data)
         {
-            AL.BufferData(BufferHandles[handle], _mono ? ALFormat.MonoFloat32Ext : ALFormat.StereoFloat32Ext, (IntPtr) ptr,
-                _mono ? data.Length / 2 * sizeof(float) : data.Length * sizeof(float), SampleRate);
+            AL.BufferData(BufferHandles[handle], Mono ? ALFormat.MonoFloat32Ext : ALFormat.StereoFloat32Ext, (IntPtr) ptr,
+                Mono ? data.Length / 2 * sizeof(float) : data.Length * sizeof(float), SampleRate);
         }
     }
 
@@ -183,7 +183,7 @@ internal sealed class BufferedAudioSource : BaseAudioSource, IBufferedAudioSourc
     public unsafe void EmptyBuffers()
     {
         _checkDisposed();
-        var length = SampleRate / BufferHandles.Length * (_mono ? 1 : 2);
+        var length = SampleRate / BufferHandles.Length * (Mono ? 1 : 2);
 
         Span<int> handles = stackalloc int[BufferHandles.Length];
 

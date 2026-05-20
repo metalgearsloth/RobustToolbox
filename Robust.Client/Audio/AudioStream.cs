@@ -1,4 +1,5 @@
 using System;
+using Robust.Client.ResourceManagement;
 using Robust.Shared.Graphics;
 
 namespace Robust.Client.Audio;
@@ -21,6 +22,7 @@ public sealed class AudioStream : IDisposable
     public string? Title { get; }
     public string? Artist { get; }
     public int ChannelCount { get; }
+    internal AudioResource? ResourceOwner { get; set; }
 
     internal AudioStream(IAudioInternal internalAudio, int bufferId, IClydeHandle? handle, TimeSpan length, int channelCount, string? name = null, string? title = null, string? artist = null)
     {

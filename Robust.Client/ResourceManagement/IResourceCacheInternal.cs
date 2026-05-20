@@ -10,6 +10,9 @@ internal interface IResourceCacheInternal : IResourceCache
     void TextureLoaded(TextureLoadedEventArgs eventArgs);
     void RsiLoaded(RsiLoadedEventArgs eventArgs);
     void PreloadTextures();
+    void TrimManagedAudioResources(bool force = false);
+    void UnloadDisconnectedAudioResources();
+    void UnloadAllAudioResources();
 
     void MountLoaderApi(IResourceManager manager, IFileApi api, string apiPrefix, ResPath? prefix = null);
 }

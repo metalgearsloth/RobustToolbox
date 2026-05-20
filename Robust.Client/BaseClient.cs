@@ -1,9 +1,11 @@
 using System;
 using System.Net;
+using Robust.Client.Audio;
 using Robust.Client.Configuration;
 using Robust.Client.GameObjects;
 using Robust.Client.GameStates;
 using Robust.Client.Player;
+using Robust.Client.ResourceManagement;
 using Robust.Client.Utility;
 using Robust.Shared;
 using Robust.Shared.Configuration;
@@ -31,6 +33,8 @@ namespace Robust.Client
         [Dependency] private IGameTiming _timing = default!;
         [Dependency] private IClientGameStateManager _gameStates = default!;
         [Dependency] private ILogManager _logMan = default!;
+        [Dependency] private IAudioInternal _audio = default!;
+        [Dependency] private IResourceCacheInternal _resourceCache = default!;
 
         /// <inheritdoc />
         public ushort DefaultPort { get; } = 1212;
@@ -239,6 +243,9 @@ namespace Robust.Client
             // Don't invoke PlayerLeaveServer if PlayerJoinedServer & GameStartedSetup hasn't been called yet.
             if (RunLevel > ClientRunLevel.Connecting)
                 PlayerLeaveServer?.Invoke(this, new PlayerEventArgs(_playMan.LocalSession));
+
+            _audio.UnloadDisconnectedAudio();
+            _resourceCache.UnloadDisconnectedAudioResources();
 
             LastDisconnectReason = args.Reason;
             GameStoppedReset();
