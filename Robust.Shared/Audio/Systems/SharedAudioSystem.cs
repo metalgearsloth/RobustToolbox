@@ -51,6 +51,11 @@ public abstract partial class SharedAudioSystem : EntitySystem
 
     public virtual float ZOffset { get; protected set; }
 
+    /// <summary>
+    /// Raised while a new audio entity is being set up, before it is initialized.
+    /// </summary>
+    public event Action<AudioSetupEvent>? AudioSetup;
+
     public override void Initialize()
     {
         base.Initialize();
@@ -357,7 +362,13 @@ public abstract partial class SharedAudioSystem : EntitySystem
         };
     }
 
-    protected Entity<AudioComponent> SetupAudio(ResolvedSoundSpecifier? specifier, AudioParams? audioParams, bool initialize = true, TimeSpan? length = null)
+    protected Entity<AudioComponent> SetupAudio(
+        ResolvedSoundSpecifier? specifier,
+        AudioParams? audioParams,
+        bool initialize = true,
+        TimeSpan? length = null,
+        EntityCoordinates? coordinates = null,
+        bool applyEnvironment = true)
     {
         var uid = EntityManager.CreateEntityUninitialized("Audio", MapCoordinates.Nullspace);
         var fileName = GetAudioPath(specifier);
@@ -368,6 +379,9 @@ public abstract partial class SharedAudioSystem : EntitySystem
         comp.FileName = fileName ?? string.Empty;
         comp.Params = audioParams.Value;
         comp.AudioStart = Timing.CurTime;
+
+        if (coordinates != null)
+            XformSystem.SetCoordinates(uid, coordinates.Value);
 
         if (!audioParams.Value.Loop)
         {
@@ -381,6 +395,15 @@ public abstract partial class SharedAudioSystem : EntitySystem
         if (comp.Params.Variation != null && comp.Params.Variation.Value != 0f)
         {
             comp.Params.Pitch *= (float) RandMan.NextGaussian(1, comp.Params.Variation.Value);
+        }
+
+        if (applyEnvironment)
+        {
+            var ev = new AudioSetupEvent((uid, comp), specifier, audioParams.Value, coordinates);
+            AudioSetup?.Invoke(ev);
+
+            if (!string.IsNullOrWhiteSpace(ev.Reverb))
+                comp.Reverb = ev.Reverb;
         }
 
         if (initialize)

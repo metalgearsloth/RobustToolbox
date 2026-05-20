@@ -76,6 +76,7 @@ public sealed class AudioOverlay : Overlay
             output.AppendLine("Runtime:");
             output.AppendLine($"- Distance: {_audio.GetAudioDistance(distance.Length()):0.00}");
             output.AppendLine($"- Occlusion: {posOcclusion:0.0000}");
+            output.AppendLine($"- Reverb: {GetReverbDisplay(comp)}");
             output.AppendLine("Params:");
             output.AppendLine($"- RolloffFactor: {comp.RolloffFactor:0.0000}");
             output.AppendLine($"- Volume: {comp.Volume:0.0000}");
@@ -87,5 +88,15 @@ public sealed class AudioOverlay : Overlay
             screenHandle.DrawRect(new UIBox2(screenPos - buffer, screenPos + dimensions + buffer), new Color(39, 39, 48));
             screenHandle.DrawString(_font, screenPos, outputText);
         }
+    }
+
+    private static string GetReverbDisplay(AudioComponent comp)
+    {
+        if (comp.Auxiliary != null)
+            return $"Auxiliary {comp.Auxiliary}";
+
+        return string.IsNullOrWhiteSpace(comp.Reverb)
+            ? "None"
+            : comp.Reverb;
     }
 }

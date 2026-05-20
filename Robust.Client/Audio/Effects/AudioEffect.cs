@@ -23,10 +23,10 @@ internal sealed class AudioEffect : IAudioEffect
 
     public void Dispose()
     {
-        if (Handle != 0)
+        if (Handle != -1)
         {
             ALC.EFX.DeleteEffect(Handle);
-            Handle = 0;
+            Handle = -1;
         }
     }
 

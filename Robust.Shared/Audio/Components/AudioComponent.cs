@@ -79,6 +79,13 @@ public sealed partial class AudioComponent : Component, IAudioSource
     [DataField, AutoNetworkedField]
     public EntityUid? Auxiliary;
 
+    /// <summary>
+    /// Prototype-backed EFX reverb to apply to this audio source.
+    /// This is exclusive with <see cref="Auxiliary"/>.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public string? Reverb;
+
     /*
      * Values for IAudioSource stored on the component and sent to IAudioSource as applicable.
      * Most of these aren't networked as they double AudioParams data and these just interact with IAudioSource.

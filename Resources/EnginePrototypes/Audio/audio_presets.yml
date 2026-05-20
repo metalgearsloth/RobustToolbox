@@ -1,4 +1,4 @@
-- type: audioPreset
+- type: audioReverb
   id: Generic
   density: 1.0000
   diffusion: 1.0000
@@ -25,7 +25,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: PaddedCell
   density: 0.1715
   diffusion: 1.0000
@@ -52,7 +52,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Room
   density: 0.4287
   diffusion: 1.0000
@@ -79,7 +79,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Bathroom
   density: 0.1715
   diffusion: 1.0000
@@ -106,7 +106,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: LivingRoom
   density: 0.9766
   diffusion: 1.0000
@@ -133,7 +133,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: StoneRoom
   density: 1.0000
   diffusion: 1.0000
@@ -160,7 +160,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Auditorium
   density: 1.0000
   diffusion: 1.0000
@@ -187,7 +187,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: ConcertHall
   density: 1.0000
   diffusion: 1.0000
@@ -214,7 +214,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Cave
   density: 1.0000
   diffusion: 1.0000
@@ -241,7 +241,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Arena
   density: 1.0000
   diffusion: 1.0000
@@ -268,7 +268,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Hangar
   density: 1.0000
   diffusion: 1.0000
@@ -295,7 +295,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CarpetedHallway
   density: 0.4287
   diffusion: 1.0000
@@ -322,7 +322,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Hallway
   density: 0.3645
   diffusion: 1.0000
@@ -349,7 +349,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: StoneCorridor
   density: 1.0000
   diffusion: 1.0000
@@ -376,7 +376,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Alley
   density: 1.0000
   diffusion: 0.3000
@@ -403,7 +403,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Forest
   density: 1.0000
   diffusion: 0.3000
@@ -430,7 +430,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: City
   density: 1.0000
   diffusion: 0.5000
@@ -457,7 +457,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Mountains
   density: 1.0000
   diffusion: 0.2700
@@ -484,7 +484,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Quarry
   density: 1.0000
   diffusion: 1.0000
@@ -511,7 +511,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Plain
   density: 1.0000
   diffusion: 0.2100
@@ -538,7 +538,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: ParkingLot
   density: 1.0000
   diffusion: 1.0000
@@ -565,7 +565,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SewerPipe
   density: 0.3071
   diffusion: 0.8000
@@ -592,7 +592,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Underwater
   density: 0.3645
   diffusion: 1.0000
@@ -619,7 +619,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Drugged
   density: 0.4287
   diffusion: 0.5000
@@ -646,7 +646,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Dizzy
   density: 0.3645
   diffusion: 0.6000
@@ -673,7 +673,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Psychotic
   density: 0.0625
   diffusion: 0.5000
@@ -702,7 +702,7 @@
 
 #  Castle Presets 
 
-- type: audioPreset
+- type: audioReverb
   id: CastleSmallRoom
   density: 1.0000
   diffusion: 0.8900
@@ -729,7 +729,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CastleShortPassage
   density: 1.0000
   diffusion: 0.8900
@@ -756,7 +756,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CastleMediumRoom
   density: 1.0000
   diffusion: 0.9300
@@ -783,7 +783,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CastleLargeRoom
   density: 1.0000
   diffusion: 0.8200
@@ -810,7 +810,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CastleLongPassage
   density: 1.0000
   diffusion: 0.8900
@@ -837,7 +837,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CastleHall
   density: 1.0000
   diffusion: 0.8100
@@ -864,7 +864,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CastleCupboard
   density: 1.0000
   diffusion: 0.8900
@@ -891,7 +891,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CastleCourtyard
   density: 1.0000
   diffusion: 0.4200
@@ -918,7 +918,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CastleAlcove
   density: 1.0000
   diffusion: 0.8900
@@ -947,7 +947,7 @@
 
 #  Factory Presets
 
-- type: audioPreset
+- type: audioReverb
   id: FactorySmallRoom
   density: 0.3645
   diffusion: 0.8200
@@ -974,7 +974,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: FactoryShortPassage
   density: 0.3645
   diffusion: 0.6400
@@ -1001,7 +1001,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: FactoryMediumRoom
   density: 0.4287
   diffusion: 0.8200
@@ -1028,7 +1028,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: FactoryLargeRoom
   density: 0.4287
   diffusion: 0.7500
@@ -1055,7 +1055,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: FactoryLongPassage
   density: 0.3645
   diffusion: 0.6400
@@ -1082,7 +1082,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: FactoryHall
   density: 0.4287
   diffusion: 0.7500
@@ -1109,7 +1109,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: FactoryCupboard
   density: 0.3071
   diffusion: 0.6300
@@ -1136,7 +1136,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: FactoryCourtyard
   density: 0.3071
   diffusion: 0.5700
@@ -1163,7 +1163,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: FactoryAlcove
   density: 0.3645
   diffusion: 0.5900
@@ -1192,7 +1192,7 @@
 
 #  Ice Palace Presets
 
-- type: audioPreset
+- type: audioReverb
   id: IcePalaceSmallRoom
   density: 1.0000
   diffusion: 0.8400
@@ -1219,7 +1219,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: IcePalaceShortPassage
   density: 1.0000
   diffusion: 0.7500
@@ -1246,7 +1246,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: IcePalaceMediumRoom
   density: 1.0000
   diffusion: 0.8700
@@ -1273,7 +1273,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: IcePalaceLargeRoom
   density: 1.0000
   diffusion: 0.8100
@@ -1300,7 +1300,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: IcePalaceLongPassage
   density: 1.0000
   diffusion: 0.7700
@@ -1327,7 +1327,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: IcePalaceHall
   density: 1.0000
   diffusion: 0.7600
@@ -1354,7 +1354,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: IcePalaceCupboard
   density: 1.0000
   diffusion: 0.8300
@@ -1381,7 +1381,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: IcePalaceCourtyard
   density: 1.0000
   diffusion: 0.5900
@@ -1408,7 +1408,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: IcePalaceAlcove
   density: 1.0000
   diffusion: 0.8400
@@ -1437,7 +1437,7 @@
 
 #  Space Station Presets
 
-- type: audioPreset
+- type: audioReverb
   id: SpaceStationSmallRoom
   density: 0.2109
   diffusion: 0.7000
@@ -1464,7 +1464,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SpaceStationShortPassage
   density: 0.2109
   diffusion: 0.8700
@@ -1491,7 +1491,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SpaceStationMediumRoom
   density: 0.2109
   diffusion: 0.7500
@@ -1518,7 +1518,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SpaceStationLargeRoom
   density: 0.3645
   diffusion: 0.8100
@@ -1545,7 +1545,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SpaceStationLongPassage
   density: 0.4287
   diffusion: 0.8200
@@ -1572,7 +1572,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SpaceStationHall
   density: 0.4287
   diffusion: 0.8700
@@ -1599,7 +1599,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SpaceStationCupboard
   density: 0.1715
   diffusion: 0.5600
@@ -1626,7 +1626,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SpaceStationAlcove
   density: 0.2109
   diffusion: 0.7800
@@ -1655,7 +1655,7 @@
 
 #  Wooden Galleon Presets
 
-- type: audioPreset
+- type: audioReverb
   id: WoodenSmallRoom
   density: 1.0000
   diffusion: 1.0000
@@ -1682,7 +1682,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: WoodenShortPassage
   density: 1.0000
   diffusion: 1.0000
@@ -1709,7 +1709,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: WoodenMediumRoom
   density: 1.0000
   diffusion: 1.0000
@@ -1736,7 +1736,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: WoodenLargeRoom
   density: 1.0000
   diffusion: 1.0000
@@ -1763,7 +1763,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: WoodenLongPassage
   density: 1.0000
   diffusion: 1.0000
@@ -1790,7 +1790,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: WoodenHall
   density: 1.0000
   diffusion: 1.0000
@@ -1817,7 +1817,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: WoodenCupboard
   density: 1.0000
   diffusion: 1.0000
@@ -1844,7 +1844,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: WoodenCourtyard
   density: 1.0000
   diffusion: 0.6500
@@ -1871,7 +1871,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: WoodenAlcove
   density: 1.0000
   diffusion: 1.0000
@@ -1900,7 +1900,7 @@
 
 #  Sports Presets
 
-- type: audioPreset
+- type: audioReverb
   id: SportEmptyStadium
   density: 1.0000
   diffusion: 1.0000
@@ -1927,7 +1927,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SportSquashCourt
   density: 1.0000
   diffusion: 0.7500
@@ -1954,7 +1954,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SportSmallSwimmingPool
   density: 1.0000
   diffusion: 0.7000
@@ -1981,7 +1981,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SportLargeSwimmingPool
   density: 1.0000
   diffusion: 0.8200
@@ -2008,7 +2008,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SportGymnasium
   density: 1.0000
   diffusion: 0.8100
@@ -2035,7 +2035,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SportFullStadium
   density: 1.0000
   diffusion: 1.0000
@@ -2062,7 +2062,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SportStadiumTannoy
   density: 1.0000
   diffusion: 0.7800
@@ -2091,7 +2091,7 @@
 
 #  Prefab Presets
 
-- type: audioPreset
+- type: audioReverb
   id: PrefabWorkshop
   density: 0.4287
   diffusion: 1.0000
@@ -2118,7 +2118,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: PrefabSchoolroom
   density: 0.4022
   diffusion: 0.6900
@@ -2145,7 +2145,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: PrefabPractiseRoom
   density: 0.4022
   diffusion: 0.8700
@@ -2172,7 +2172,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: PrefabOuthouse
   density: 1.0000
   diffusion: 0.8200
@@ -2199,7 +2199,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: PrefabCaravan
   density: 1.0000
   diffusion: 1.0000
@@ -2228,7 +2228,7 @@
 
 #  Dome and Pipe Presets
 
-- type: audioPreset
+- type: audioReverb
   id: DomeTomb
   density: 1.0000
   diffusion: 0.7900
@@ -2255,7 +2255,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: PipeSmall
   density: 1.0000
   diffusion: 1.0000
@@ -2282,7 +2282,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: DomeSaintPauls
   density: 1.0000
   diffusion: 0.8700
@@ -2309,7 +2309,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: PipeLongThin
   density: 0.2560
   diffusion: 0.9100
@@ -2336,7 +2336,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: PipeLarge
   density: 1.0000
   diffusion: 1.0000
@@ -2363,7 +2363,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: PipeResonant
   density: 0.1373
   diffusion: 0.9100
@@ -2392,7 +2392,7 @@
 
 #  Outdoors Presets
 
-- type: audioPreset
+- type: audioReverb
   id: OutdoorsBackyard
   density: 1.0000
   diffusion: 0.4500
@@ -2419,7 +2419,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: OutdoorsRollingPlains
   density: 1.0000
   diffusion: 0.0000
@@ -2446,7 +2446,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: OutdoorsDeepCanyon
   density: 1.0000
   diffusion: 0.7400
@@ -2473,7 +2473,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: OutdoorsCreek
   density: 1.0000
   diffusion: 0.3500
@@ -2500,7 +2500,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: OutdoorsValley
   density: 1.0000
   diffusion: 0.2800
@@ -2529,7 +2529,7 @@
 
 #  Mood Presets
 
-- type: audioPreset
+- type: audioReverb
   id: MoodHeaven
   density: 1.0000
   diffusion: 0.9400
@@ -2556,7 +2556,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: MoodHell
   density: 1.0000
   diffusion: 0.5700
@@ -2583,7 +2583,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: MoodMemory
   density: 1.0000
   diffusion: 0.8500
@@ -2612,7 +2612,7 @@
 
 #  Driving Presets
 
-- type: audioPreset
+- type: audioReverb
   id: DrivingCommentator
   density: 1.0000
   diffusion: 0.0000
@@ -2639,7 +2639,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: DrivingPitGarage
   density: 0.4287
   diffusion: 0.5900
@@ -2666,7 +2666,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: DrivingInCarRacer
   density: 0.0832
   diffusion: 0.8000
@@ -2693,7 +2693,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: DrivingInCarSports
   density: 0.0832
   diffusion: 0.8000
@@ -2720,7 +2720,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: DrivingInCarLuxury
   density: 0.2560
   diffusion: 1.0000
@@ -2747,7 +2747,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: DrivingFullGrandstand
   density: 1.0000
   diffusion: 1.0000
@@ -2774,7 +2774,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: DrivingEmptyGrandstand
   density: 1.0000
   diffusion: 1.0000
@@ -2801,7 +2801,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: DrivingTunnel
   density: 1.0000
   diffusion: 0.8100
@@ -2830,7 +2830,7 @@
 
 #  City Presets
 
-- type: audioPreset
+- type: audioReverb
   id: CityStreets
   density: 1.0000
   diffusion: 0.7800
@@ -2857,7 +2857,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CitySubway
   density: 1.0000
   diffusion: 0.7400
@@ -2884,7 +2884,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CityMuseum
   density: 1.0000
   diffusion: 0.8200
@@ -2911,7 +2911,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CityLibrary
   density: 1.0000
   diffusion: 0.8200
@@ -2938,7 +2938,7 @@
   decayHfLimit: 0 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CityUnderpass
   density: 1.0000
   diffusion: 0.8200
@@ -2965,7 +2965,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: CityAbandoned
   density: 1.0000
   diffusion: 0.6900
@@ -2994,7 +2994,7 @@
 
 #  Misc. Presets
 
-- type: audioPreset
+- type: audioReverb
   id: DustyRoom
   density: 0.3645
   diffusion: 0.5600
@@ -3021,7 +3021,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: Chapel
   density: 1.0000
   diffusion: 0.8400
@@ -3048,7 +3048,7 @@
   decayHfLimit: 1 
 
 
-- type: audioPreset
+- type: audioReverb
   id: SmallWaterRoom
   density: 1.0000
   diffusion: 0.7000

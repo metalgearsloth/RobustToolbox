@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using Robust.Shared.Audio;
 using Robust.Shared.Audio.Components;
 using Robust.Shared.Audio.Effects;
 using Robust.Shared.GameObjects;
@@ -9,35 +9,12 @@ namespace Robust.Shared.Audio.Systems;
 
 public abstract partial class SharedAudioSystem
 {
-    /*
-     * This is somewhat limiting but also is the easiest way to expose it to content for now.
-     */
-
-    /// <summary>
-    /// Pre-calculated auxiliary effect slots for audio presets.
-    /// </summary>
-    public IReadOnlyDictionary<string, EntityUid> Auxiliaries => _auxiliaries;
-
-    protected readonly Dictionary<string, EntityUid> _auxiliaries = new();
-
     protected virtual void InitializeEffect()
     {
-        SubscribeLocalEvent<AudioPresetComponent, ComponentStartup>(OnPresetStartup);
-        SubscribeLocalEvent<AudioPresetComponent, ComponentShutdown>(OnPresetShutdown);
-    }
-
-    private void OnPresetStartup(EntityUid uid, AudioPresetComponent component, ComponentStartup args)
-    {
-        _auxiliaries[component.Preset] = uid;
-    }
-
-    private void OnPresetShutdown(EntityUid uid, AudioPresetComponent component, ComponentShutdown args)
-    {
-        _auxiliaries.Remove(component.Preset);
     }
 
     /// <summary>
-    /// Creates an auxiliary audio slot that can have an audio source or audio effect applied to it.
+    /// Creates an auxiliary audio slot that can have an audio effect applied to it.
     /// </summary>
     public virtual (EntityUid Entity, AudioAuxiliaryComponent Component) CreateAuxiliary()
     {
@@ -47,7 +24,7 @@ public abstract partial class SharedAudioSystem
     }
 
     /// <summary>
-    /// Creates an audio effect that can be used with an auxiliary audio slot.
+    /// Creates a runtime audio effect that can be used with an auxiliary audio slot.
     /// </summary>
     public virtual (EntityUid Entity, AudioEffectComponent Component) CreateEffect()
     {
@@ -57,12 +34,14 @@ public abstract partial class SharedAudioSystem
     }
 
     /// <summary>
-    /// Sets the auxiliary effect slot for a specified audio source.
+    /// Sets a runtime auxiliary effect slot for a specified audio source.
+    /// This clears any prototype-backed reverb on the source.
     /// </summary>
     public virtual void SetAuxiliary(EntityUid uid, AudioComponent audio, EntityUid? auxUid)
     {
         DebugTools.Assert(auxUid == null || HasComp<AudioAuxiliaryComponent>(auxUid));
         audio.Auxiliary = auxUid;
+        audio.Reverb = null;
         Dirty(uid, audio);
     }
 
@@ -76,75 +55,32 @@ public abstract partial class SharedAudioSystem
         Dirty(auxUid, aux);
     }
 
-    public void SetEffect(EntityUid? audioUid, AudioComponent? component, string effectProto)
+    /// <summary>
+    /// Sets a prototype-backed reverb on the specified audio source.
+    /// This clears any runtime auxiliary effect slot on the source.
+    /// </summary>
+    public virtual void SetReverb(EntityUid uid, AudioComponent audio, string? reverbId)
     {
-        if (audioUid == null || component == null)
-            return;
+        if (!string.IsNullOrWhiteSpace(reverbId))
+            DebugTools.Assert(ProtoMan.HasIndex<AudioReverbPrototype>(reverbId));
 
-        SetAuxiliary(audioUid.Value, component, _auxiliaries[effectProto]);
+        audio.Reverb = string.IsNullOrWhiteSpace(reverbId) ? null : reverbId;
+        audio.Auxiliary = null;
+        Dirty(uid, audio);
     }
 
     /// <summary>
-    /// Applies an audio preset prototype to an audio effect entity.
+    /// Copies one EFX reverb definition into another.
     /// </summary>
-    public void SetEffectPreset(EntityUid effectUid, AudioEffectComponent effectComp, AudioPresetPrototype preset)
+    public virtual void SetReverb(EntityUid effectUid, AudioEffectComponent effectComp, IAudioEffect reverb)
     {
-        effectComp.Density = preset.Density;
-        effectComp.Diffusion = preset.Diffusion;
-        effectComp.Gain = preset.Gain;
-        effectComp.GainHF = preset.GainHF;
-        effectComp.GainLF = preset.GainLF;
-        effectComp.DecayTime = preset.DecayTime;
-        effectComp.DecayHFRatio = preset.DecayHFRatio;
-        effectComp.DecayLFRatio = preset.DecayLFRatio;
-        effectComp.ReflectionsGain = preset.ReflectionsGain;
-        effectComp.ReflectionsDelay = preset.ReflectionsDelay;
-        effectComp.ReflectionsPan = preset.ReflectionsPan;
-        effectComp.LateReverbGain = preset.LateReverbGain;
-        effectComp.LateReverbDelay = preset.LateReverbDelay;
-        effectComp.LateReverbPan = preset.LateReverbPan;
-        effectComp.EchoTime = preset.EchoTime;
-        effectComp.EchoDepth = preset.EchoDepth;
-        effectComp.ModulationTime = preset.ModulationTime;
-        effectComp.ModulationDepth = preset.ModulationDepth;
-        effectComp.AirAbsorptionGainHF = preset.AirAbsorptionGainHF;
-        effectComp.HFReference = preset.HFReference;
-        effectComp.LFReference = preset.LFReference;
-        effectComp.RoomRolloffFactor = preset.RoomRolloffFactor;
-        effectComp.DecayHFLimit = preset.DecayHFLimit;
-
+        AudioEffectUtility.Copy(reverb, effectComp);
         Dirty(effectUid, effectComp);
     }
 
-    /// <summary>
-    /// Applies an EAX reverb effect preset to an audio effect.
-    /// </summary>
-    public void SetEffectPreset(EntityUid effectUid, AudioEffectComponent effectComp, ReverbProperties preset)
+    public virtual void SetReverb(EntityUid effectUid, AudioEffectComponent effectComp, ReverbProperties reverb)
     {
-        effectComp.Density = preset.Density;
-        effectComp.Diffusion = preset.Diffusion;
-        effectComp.Gain = preset.Gain;
-        effectComp.GainHF = preset.GainHF;
-        effectComp.GainLF = preset.GainLF;
-        effectComp.DecayTime = preset.DecayTime;
-        effectComp.DecayHFRatio = preset.DecayHFRatio;
-        effectComp.DecayLFRatio = preset.DecayLFRatio;
-        effectComp.ReflectionsGain = preset.ReflectionsGain;
-        effectComp.ReflectionsDelay = preset.ReflectionsDelay;
-        effectComp.ReflectionsPan = preset.ReflectionsPan;
-        effectComp.LateReverbGain = preset.LateReverbGain;
-        effectComp.LateReverbDelay = preset.LateReverbDelay;
-        effectComp.LateReverbPan = preset.LateReverbPan;
-        effectComp.EchoTime = preset.EchoTime;
-        effectComp.EchoDepth = preset.EchoDepth;
-        effectComp.ModulationTime = preset.ModulationTime;
-        effectComp.ModulationDepth = preset.ModulationDepth;
-        effectComp.AirAbsorptionGainHF = preset.AirAbsorptionGainHF;
-        effectComp.HFReference = preset.HFReference;
-        effectComp.LFReference = preset.LFReference;
-        effectComp.RoomRolloffFactor = preset.RoomRolloffFactor;
-        effectComp.DecayHFLimit = preset.DecayHFLimit;
-
+        AudioEffectUtility.Copy(reverb, effectComp);
         Dirty(effectUid, effectComp);
     }
 }

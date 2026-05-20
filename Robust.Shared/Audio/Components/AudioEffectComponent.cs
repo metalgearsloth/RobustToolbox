@@ -11,7 +11,7 @@ namespace Robust.Shared.Audio.Components;
 /// <summary>
 /// Stores OpenAL audio effect data that can be bound to an <see cref="AudioAuxiliaryComponent"/>.
 /// </summary>
-[RegisterComponent, NetworkedComponent, Access(typeof(SharedAudioSystem)), AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, Access(typeof(SharedAudioSystem)), AutoGenerateComponentState(true)]
 public sealed partial class AudioEffectComponent : Component, IAudioEffect
 {
     [ViewVariables]
@@ -19,185 +19,93 @@ public sealed partial class AudioEffectComponent : Component, IAudioEffect
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float Density
-    {
-        get => Effect.Density;
-        set => Effect.Density = value;
-    }
+    public float Density { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float Diffusion
-    {
-        get => Effect.Diffusion;
-        set => Effect.Diffusion = value;
-    }
+    public float Diffusion { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float Gain
-    {
-        get => Effect.Gain;
-        set => Effect.Gain = value;
-    }
+    public float Gain { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float GainHF
-    {
-        get => Effect.GainHF;
-        set => Effect.GainHF = value;
-    }
+    public float GainHF { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float GainLF
-    {
-        get => Effect.GainLF;
-        set => Effect.GainLF = value;
-    }
+    public float GainLF { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float DecayTime
-    {
-        get => Effect.DecayTime;
-        set => Effect.DecayTime = value;
-    }
+    public float DecayTime { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float DecayHFRatio
-    {
-        get => Effect.DecayHFRatio;
-        set => Effect.DecayHFRatio = value;
-    }
+    public float DecayHFRatio { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float DecayLFRatio
-    {
-        get => Effect.DecayLFRatio;
-        set => Effect.DecayLFRatio = value;
-    }
+    public float DecayLFRatio { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float ReflectionsGain
-    {
-        get => Effect.ReflectionsGain;
-        set => Effect.ReflectionsGain = value;
-    }
+    public float ReflectionsGain { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float ReflectionsDelay
-    {
-        get => Effect.ReflectionsDelay;
-        set => Effect.ReflectionsDelay = value;
-    }
+    public float ReflectionsDelay { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public Vector3 ReflectionsPan
-    {
-        get => Effect.ReflectionsPan;
-        set => Effect.ReflectionsPan = value;
-    }
+    public Vector3 ReflectionsPan { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float LateReverbGain
-    {
-        get => Effect.LateReverbGain;
-        set => Effect.LateReverbGain = value;
-    }
+    public float LateReverbGain { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float LateReverbDelay
-    {
-        get => Effect.LateReverbDelay;
-        set => Effect.LateReverbDelay = value;
-    }
+    public float LateReverbDelay { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public Vector3 LateReverbPan
-    {
-        get => Effect.LateReverbPan;
-        set => Effect.LateReverbPan = value;
-    }
+    public Vector3 LateReverbPan { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float EchoTime
-    {
-        get => Effect.EchoTime;
-        set => Effect.EchoTime = value;
-    }
+    public float EchoTime { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float EchoDepth
-    {
-        get => Effect.EchoDepth;
-        set => Effect.EchoDepth = value;
-    }
+    public float EchoDepth { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float ModulationTime
-    {
-        get => Effect.ModulationTime;
-        set => Effect.ModulationTime = value;
-    }
+    public float ModulationTime { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float ModulationDepth
-    {
-        get => Effect.ModulationDepth;
-        set => Effect.ModulationDepth = value;
-    }
+    public float ModulationDepth { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float AirAbsorptionGainHF
-    {
-        get => Effect.AirAbsorptionGainHF;
-        set => Effect.AirAbsorptionGainHF = value;
-    }
+    public float AirAbsorptionGainHF { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float HFReference
-    {
-        get => Effect.HFReference;
-        set => Effect.HFReference = value;
-    }
+    public float HFReference { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float LFReference
-    {
-        get => Effect.LFReference;
-        set => Effect.LFReference = value;
-    }
+    public float LFReference { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public float RoomRolloffFactor
-    {
-        get => Effect.RoomRolloffFactor;
-        set => Effect.RoomRolloffFactor = value;
-    }
+    public float RoomRolloffFactor { get; set; }
 
     /// <inheritdoc />
     [DataField, AutoNetworkedField]
-    public int DecayHFLimit
-    {
-        get => Effect.DecayHFLimit;
-        set => Effect.DecayHFLimit = value;
-    }
+    public int DecayHFLimit { get; set; }
 }

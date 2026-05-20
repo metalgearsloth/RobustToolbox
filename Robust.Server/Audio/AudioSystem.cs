@@ -34,7 +34,6 @@ public sealed partial class AudioSystem : SharedAudioSystem
     public override void Shutdown()
     {
         base.Shutdown();
-        ShutdownEffect();
     }
 
     private void OnAudioStartup(EntityUid uid, AudioComponent component, ComponentStartup args)
@@ -86,7 +85,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
         if (specifier is null)
             return null;
 
-        var entity = SetupAudio(specifier, audioParams);
+        var entity = SetupAudio(specifier, audioParams, applyEnvironment: false);
         AddAudioFilter(entity, entity.Comp, playerFilter);
         entity.Comp.Global = true;
         return (entity, entity.Comp);
@@ -101,9 +100,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
         if (TerminatingOrDeleted(uid))
             return null;
 
-        var entity = SetupAudio(specifier, audioParams);
-        // Move it after setting it up
-        XformSystem.SetCoordinates(entity, new EntityCoordinates(uid, Vector2.Zero));
+        var entity = SetupAudio(specifier, audioParams, coordinates: new EntityCoordinates(uid, Vector2.Zero));
 
         // TODO AUDIO
         // Add methods that allow for custom audio range.
@@ -123,8 +120,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
         if (TerminatingOrDeleted(uid))
             return null;
 
-        var entity = SetupAudio(specifier, audioParams);
-        XformSystem.SetCoordinates(entity, new EntityCoordinates(uid, Vector2.Zero));
+        var entity = SetupAudio(specifier, audioParams, coordinates: new EntityCoordinates(uid, Vector2.Zero));
 
         return (entity, entity.Comp);
     }
@@ -144,8 +140,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
         if (!coordinates.IsValid(EntityManager))
             return null;
 
-        var entity = SetupAudio(specifier, audioParams);
-        XformSystem.SetCoordinates(entity, coordinates);
+        var entity = SetupAudio(specifier, audioParams, coordinates: coordinates);
         AddAudioFilter(entity, entity.Comp, playerFilter);
 
         return (entity, entity.Comp);
@@ -168,8 +163,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
             return null;
 
         // TODO: Transform TryFindGridAt mess + optimisation required.
-        var entity = SetupAudio(specifier, audioParams);
-        XformSystem.SetCoordinates(entity, coordinates);
+        var entity = SetupAudio(specifier, audioParams, coordinates: coordinates);
 
         return (entity, entity.Comp);
     }
