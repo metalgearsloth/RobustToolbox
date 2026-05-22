@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Robust.Shared.Audio;
 using Robust.Shared.Audio.Effects;
 
 namespace Robust.Shared.Audio.Sources;
@@ -68,6 +69,11 @@ public interface IAudioSource : IDisposable
     float ReferenceDistance { get; set; }
 
     float Occlusion { get; set; }
+
+    /// <summary>
+    /// Effective filter state to apply to this source.
+    /// </summary>
+    AudioFilterParameters Filter { get; set; }
 
     /// <summary>
     /// Current playback position.

@@ -19,6 +19,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
 using Robust.Shared.Physics.Systems;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Player;
 using Robust.Shared.Replays;
 using Robust.Shared.Threading;
@@ -43,6 +44,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
     [Dependency] private SharedMapSystem _maps = default!;
     [Dependency] private SharedTransformSystem _xformSys = default!;
     [Dependency] private SharedPhysicsSystem _physics = default!;
+    [Dependency] private RayCastSystem _rayCast = default!;
 
     /// <summary>
     /// An optional method that, if provided, will override the behavior of <see cref="ProcessStream"/>.
@@ -74,8 +76,10 @@ public sealed partial class AudioSystem : SharedAudioSystem
     private float _audioFrameTimeRemaining;
 
     private EntityQuery<PhysicsComponent> _physicsQuery;
+    private EntityQuery<AudioOccluderComponent> _audioOccluderQuery;
 
     private float _maxRayLength;
+    private float _defaultOccluderDensity;
     private float _zOffset;
     private float _audioEndBuffer;
 
@@ -117,6 +121,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
         UpdatesAfter.Add(typeof(EyeSystem));
 
         _physicsQuery = GetEntityQuery<PhysicsComponent>();
+        _audioOccluderQuery = GetEntityQuery<AudioOccluderComponent>();
 
         SubscribeLocalEvent<AudioComponent, ComponentStartup>(OnAudioStartup);
         SubscribeLocalEvent<AudioComponent, ComponentShutdown>(OnAudioShutdown);
@@ -131,6 +136,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
         Subs.CVar(CfgManager, CVars.AudioEndBuffer, OnAudioBuffer, true);
         Subs.CVar(CfgManager, CVars.AudioAttenuation, OnAudioAttenuation, true);
         Subs.CVar(CfgManager, CVars.AudioRaycastLength, OnRaycastLengthChanged, true);
+        Subs.CVar(CfgManager, CVars.AudioDefaultOccluderDensity, OnDefaultOccluderDensityChanged, true);
         Subs.CVar(CfgManager, CVars.AudioTickRate, OnAudioTickRate, true);
         InitializeLimit();
     }
@@ -311,6 +317,11 @@ public sealed partial class AudioSystem : SharedAudioSystem
         _maxRayLength = value;
     }
 
+    private void OnDefaultOccluderDensityChanged(float value)
+    {
+        _defaultOccluderDensity = value;
+    }
+
     public override void FrameUpdate(float frameTime)
     {
         _audioFrameTimeRemaining -= frameTime;
@@ -391,6 +402,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
 
             // Resume playing.
             component.Volume = component.Params.Volume;
+            component.Filter = GetAudioFilter(component.Filters, AudioFilterParameters.Default);
             return;
         }
 
@@ -439,11 +451,13 @@ public sealed partial class AudioSystem : SharedAudioSystem
         if ((component.Flags & AudioFlags.NoOcclusion) == AudioFlags.NoOcclusion)
         {
             component.Occlusion = 0f;
+            component.Filter = GetAudioFilter(component.Filters, AudioFilterParameters.Default);
         }
         else
         {
-            var occlusion = GetOcclusion(listener, delta, distance, parentUid);
-            component.Occlusion = occlusion;
+            var occlusion = GetOcclusionResult(listener, delta, distance, parentUid);
+            component.Occlusion = occlusion.Depth;
+            component.Filter = GetAudioFilter(component.Filters, occlusion.Filter);
         }
 
         // Update audio positions.
@@ -472,16 +486,113 @@ public sealed partial class AudioSystem : SharedAudioSystem
             return GetOcclusionOverride.Invoke(listener, delta, distance, ignoredEnt);
         }
 
-        float occlusion = 0;
-
         if (distance > 0.1)
         {
             var rayLength = MathF.Min(distance, _maxRayLength);
-            var ray = new CollisionRay(listener.Position, delta / distance, OcclusionCollisionMask);
-            occlusion = _physics.IntersectRayPenetration(listener.MapId, ray, rayLength, ignoredEnt);
+            return GetOcclusionResult(listener.MapId, listener.Position, delta / distance, rayLength, ignoredEnt).Depth;
         }
 
-        return occlusion;
+        return 0f;
+    }
+
+    private AudioOcclusionResult GetOcclusionResult(MapCoordinates listener, Vector2 delta, float distance, EntityUid? ignoredEnt)
+    {
+        if (distance <= 0.1f)
+            return AudioOcclusionResult.Default;
+
+        var rayLength = MathF.Min(distance, _maxRayLength);
+        return GetOcclusionResult(listener.MapId, listener.Position, delta / distance, rayLength, ignoredEnt);
+    }
+
+    private AudioOcclusionResult GetOcclusionResult(MapId mapId, Vector2 origin, Vector2 direction, float rayLength, EntityUid? ignoredEnt)
+    {
+        if (mapId == MapId.Nullspace || rayLength <= 0f)
+            return AudioOcclusionResult.Default;
+
+        var translation = direction * rayLength;
+        var filter = new QueryFilter
+        {
+            MaskBits = OcclusionCollisionMask,
+            Flags = QueryFlags.Dynamic | QueryFlags.Static,
+            IsIgnored = uid => uid == ignoredEnt,
+        };
+
+        var forward = _rayCast.CastRay(mapId, origin, translation, filter);
+        if (!forward.Hit)
+            return AudioOcclusionResult.Default;
+
+        var reverse = _rayCast.CastRay(mapId, origin + translation, -translation, filter);
+        var reverseHits = new Dictionary<EntityUid, float>();
+
+        foreach (var hit in reverse.Results)
+        {
+            if (!reverseHits.ContainsKey(hit.Entity))
+                reverseHits[hit.Entity] = hit.Fraction;
+        }
+
+        var totalDepth = 0f;
+        var filterParams = AudioFilterParameters.Default;
+        var processed = new HashSet<EntityUid>();
+
+        foreach (var hit in forward.Results)
+        {
+            if (!processed.Add(hit.Entity))
+                continue;
+
+            if (!reverseHits.TryGetValue(hit.Entity, out var reverseFraction))
+                continue;
+
+            var penetration = rayLength * (1f - hit.Fraction - reverseFraction);
+            if (penetration <= 0f)
+                continue;
+
+            var density = _defaultOccluderDensity;
+            AudioFilterPrototype? filterPrototype = null;
+            if (_audioOccluderQuery.TryGetComponent(hit.Entity, out var occluder))
+            {
+                density = occluder.Density;
+                ProtoMan.TryIndex(occluder.Material, out filterPrototype);
+            }
+
+            var weightedDepth = penetration * density;
+            totalDepth += weightedDepth;
+
+            ApplyOccluderFilter(ref filterParams, weightedDepth, filterPrototype);
+        }
+
+        return new AudioOcclusionResult(totalDepth, filterParams);
+    }
+
+    private AudioFilterParameters GetAudioFilter(List<ProtoId<AudioFilterPrototype>> filters, AudioFilterParameters occlusionFilter)
+    {
+        var filter = occlusionFilter;
+
+        foreach (var filterId in filters)
+        {
+            if (!ProtoMan.TryIndex(filterId, out AudioFilterPrototype? prototype))
+                continue;
+
+            filter.DirectGain *= Math.Clamp(prototype.DirectGain, 0f, 1f);
+            filter.HighFrequencyGain *= Math.Clamp(prototype.HighFrequencyGain, 0f, 1f);
+        }
+
+        return filter;
+    }
+
+    private static void ApplyOccluderFilter(ref AudioFilterParameters filter, float weightedDepth, AudioFilterPrototype? prototype)
+    {
+        var directAbsorption = prototype?.DirectAbsorption ?? 0.7f;
+        var highFrequencyAbsorption = prototype?.HighFrequencyAbsorption ?? 1.4f;
+        var minDirectGain = prototype?.MinDirectGain ?? 0.05f;
+        var minHighFrequencyGain = prototype?.MinHighFrequencyGain ?? 0.05f;
+
+        filter.DirectGain *= Math.Clamp(MathF.Exp(-weightedDepth * directAbsorption), minDirectGain, 1f);
+        filter.HighFrequencyGain *= Math.Clamp(MathF.Exp(-weightedDepth * highFrequencyAbsorption), minHighFrequencyGain, 1f);
+    }
+
+    private readonly record struct AudioOcclusionResult(float Depth, AudioFilterParameters Filter)
+    {
+        public static readonly AudioOcclusionResult Default = new(0f, AudioFilterParameters.Default);
     }
 
     private bool TryGetAudio(ResolvedSoundSpecifier specifier, [NotNullWhen(true)] out AudioResource? audio)

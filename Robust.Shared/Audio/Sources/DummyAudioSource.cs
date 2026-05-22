@@ -1,4 +1,5 @@
 using System.Numerics;
+using Robust.Shared.Audio;
 using Robust.Shared.Audio.Effects;
 using Robust.Shared.Serialization.Manager.Attributes;
 
@@ -75,6 +76,9 @@ internal partial class DummyAudioSource : IAudioSource
 
     /// <inheritdoc />
     public float Occlusion { get; set; }
+
+    /// <inheritdoc />
+    public AudioFilterParameters Filter { get; set; } = AudioFilterParameters.Default;
 
     /// <inheritdoc />
     public float PlaybackPosition { get; set; }

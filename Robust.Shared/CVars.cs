@@ -1307,6 +1307,12 @@ namespace Robust.Shared
             CVarDef.Create("audio.raycast_length", SharedAudioSystem.DefaultSoundRange, CVar.ARCHIVE | CVar.CLIENTONLY);
 
         /// <summary>
+        /// Default density used for audio occlusion when an occluding entity has no AudioOccluderComponent.
+        /// </summary>
+        public static readonly CVarDef<float> AudioDefaultOccluderDensity =
+            CVarDef.Create("audio.default_occluder_density", 0.8f, CVar.ARCHIVE | CVar.CLIENTONLY);
+
+        /// <summary>
         /// Maximum offset for audio to be played at from its full duration. If it's past this then the audio won't be played.
         /// </summary>
         public static readonly CVarDef<float> AudioEndBuffer =
