@@ -1,6 +1,7 @@
 using Robust.Shared.Audio.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 
 namespace Robust.Shared.Audio;
 
@@ -22,5 +23,5 @@ public sealed class AudioSetupEvent(
     /// <summary>
     /// Reverb prototype to apply to this audio entity.
     /// </summary>
-    public string? Reverb;
+    public ProtoId<AudioReverbPrototype>? Reverb;
 }

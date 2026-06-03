@@ -33,6 +33,7 @@ public abstract class BaseAudioSource : IAudioSource
     /// Logical source gain before derived mix factors such as occlusion are applied.
     /// </summary>
     private float _gain;
+    private float _fadeGain = 1f;
 
     private float _occlusion;
     private float _occlusionGain = 1f;
@@ -218,6 +219,18 @@ public abstract class BaseAudioSource : IAudioSource
     }
 
     /// <inheritdoc />
+    public float FadeGain
+    {
+        get => _fadeGain;
+        set
+        {
+            _checkDisposed();
+            _fadeGain = Math.Clamp(value, 0f, 1f);
+            ApplySourceMix();
+        }
+    }
+
+    /// <inheritdoc />
     public float MaxDistance
     {
         get
@@ -385,13 +398,13 @@ public abstract class BaseAudioSource : IAudioSource
 
     private void ApplySourceMix()
     {
-        AL.Source(SourceHandle, ALSourcef.Gain, _gain * _filter.DirectGain * _occlusionGain);
+        AL.Source(SourceHandle, ALSourcef.Gain, _gain * _fadeGain * _filter.DirectGain * _occlusionGain);
 
         var highFrequencyGain = _filter.HighFrequencyGain * _occlusionLowPass;
         if (IsEfxSupported && (highFrequencyGain < 0.999f || FilterHandle != 0))
             SetOcclusionEfx(1f, highFrequencyGain);
 
-        Master.LogALError($"Gain is {_gain:0.00}, filterGain is {_filter.DirectGain:0.00}, and occlusionGain is {_occlusionGain:0.00}. EFX supported: {IsEfxSupported}");
+        Master.LogALError($"Gain is {_gain:0.00}, fadeGain is {_fadeGain:0.00}, filterGain is {_filter.DirectGain:0.00}, and occlusionGain is {_occlusionGain:0.00}. EFX supported: {IsEfxSupported}");
     }
 
     protected static bool AreFinite(float x, float y)

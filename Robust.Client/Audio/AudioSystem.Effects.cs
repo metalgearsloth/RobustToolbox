@@ -15,7 +15,7 @@ public sealed partial class AudioSystem
 {
     [Dependency] private IBaseClient _baseClient = default!;
 
-    private readonly Dictionary<string, PrototypeReverbEntry> _prototypeReverbs = new();
+    private readonly Dictionary<ProtoId<AudioReverbPrototype>, PrototypeReverbEntry> _prototypeReverbs = new();
 
     protected override void InitializeEffect()
     {
@@ -179,19 +179,21 @@ public sealed partial class AudioSystem
         return new PrototypeReverbEntry(effect, auxiliary);
     }
 
-    private bool TryGetPrototypeAuxiliary(string? reverbId, out IAuxiliaryAudio? auxiliary)
+    private bool TryGetPrototypeAuxiliary(ProtoId<AudioReverbPrototype>? reverbId, out IAuxiliaryAudio? auxiliary)
     {
         auxiliary = null;
-        if (string.IsNullOrWhiteSpace(reverbId))
+        if (reverbId == null)
             return false;
 
-        if (!_prototypeReverbs.TryGetValue(reverbId, out var reverb))
+        var id = reverbId.Value;
+
+        if (!_prototypeReverbs.TryGetValue(id, out var reverb))
         {
-            if (!ProtoMan.TryIndex<AudioReverbPrototype>(reverbId, out var prototype))
+            if (!ProtoMan.TryIndex<AudioReverbPrototype>(id, out var prototype))
                 return false;
 
             reverb = CreatePrototypeReverb(prototype);
-            _prototypeReverbs[reverbId] = reverb;
+            _prototypeReverbs[id] = reverb;
         }
 
         auxiliary = reverb.Auxiliary;
@@ -252,7 +254,7 @@ public sealed partial class AudioSystem
         ApplyRuntimeAuxiliary(aux);
     }
 
-    public override void SetReverb(EntityUid uid, AudioComponent audio, string? reverbId)
+    public override void SetReverb(EntityUid uid, AudioComponent audio, ProtoId<AudioReverbPrototype>? reverbId)
     {
         base.SetReverb(uid, audio, reverbId);
         ApplySourceEffect(audio);

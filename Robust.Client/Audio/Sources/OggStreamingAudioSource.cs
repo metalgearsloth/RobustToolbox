@@ -3,6 +3,7 @@ using System.IO;
 using System.Numerics;
 using NVorbis;
 using Robust.Client.ResourceManagement;
+using Robust.Shared.Audio;
 using Robust.Shared.Audio.Effects;
 using Robust.Shared.Audio.Sources;
 using Robust.Shared.ContentPack;
@@ -208,6 +209,12 @@ internal sealed class OggStreamingAudioSource : IAudioSource, IStreamingAudioSou
         set => _source.Gain = value;
     }
 
+    public float FadeGain
+    {
+        get => _source.FadeGain;
+        set => _source.FadeGain = value;
+    }
+
     public float MaxDistance
     {
         get => _source.MaxDistance;
@@ -230,6 +237,12 @@ internal sealed class OggStreamingAudioSource : IAudioSource, IStreamingAudioSou
     {
         get => _source.Occlusion;
         set => _source.Occlusion = value;
+    }
+
+    public AudioFilterParameters Filter
+    {
+        get => _source.Filter;
+        set => _source.Filter = value;
     }
 
     public float PlaybackPosition

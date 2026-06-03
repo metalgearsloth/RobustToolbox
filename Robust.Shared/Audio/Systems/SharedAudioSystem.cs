@@ -448,6 +448,44 @@ public abstract partial class SharedAudioSystem : EntitySystem
         SetVolume(entity, volume, component);
     }
 
+    public void FadeOut(EntityUid? entity, float duration = 2f, AudioComponent? component = null)
+    {
+        if (entity == null || duration <= 0f || !Resolve(entity.Value, ref component, false))
+            return;
+
+        component.FadeStartGain = GetFadeGain(component);
+        component.FadeTargetGain = 0f;
+        component.FadeStartTime = Timing.CurTime;
+        component.FadeEndTime = Timing.CurTime + TimeSpan.FromSeconds(duration);
+        Dirty(entity.Value, component);
+    }
+
+    public void FadeIn(EntityUid? entity, float duration = 2f, AudioComponent? component = null)
+    {
+        if (entity == null || duration <= 0f || !Resolve(entity.Value, ref component, false))
+            return;
+
+        component.FadeStartGain = 0f;
+        component.FadeTargetGain = 1f;
+        component.FadeStartTime = Timing.CurTime;
+        component.FadeEndTime = Timing.CurTime + TimeSpan.FromSeconds(duration);
+        Dirty(entity.Value, component);
+    }
+
+    public float GetFadeGain(AudioComponent component)
+    {
+        if (component.FadeTargetGain == null)
+            return component.FadeGain;
+
+        var duration = component.FadeEndTime - component.FadeStartTime;
+        if (duration <= TimeSpan.Zero)
+            return component.FadeTargetGain.Value;
+
+        var elapsed = Timing.CurTime - component.FadeStartTime;
+        var progress = Math.Clamp((float) (elapsed.TotalSeconds / duration.TotalSeconds), 0f, 1f);
+        return component.FadeStartGain + (component.FadeTargetGain.Value - component.FadeStartGain) * progress;
+    }
+
     /// <summary>
     /// Sets the audio params volume for an entity.
     /// </summary>

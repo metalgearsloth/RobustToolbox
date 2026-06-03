@@ -5,6 +5,7 @@ using Robust.Client.UserInterface;
 using Robust.Client.UserInterface.Controls;
 using Robust.Client.UserInterface.CustomControls;
 using Robust.Shared;
+using Robust.Shared.Audio;
 using Robust.Shared.Audio.Effects;
 using Robust.Shared.Audio.Sources;
 using Robust.Shared.Configuration;
@@ -387,10 +388,12 @@ namespace Robust.UnitTesting.Client.UserInterface
             public float Pitch { get; set; }
             public float Volume { get; set; }
             public float Gain { get; set; }
+            public float FadeGain { get; set; } = 1f;
             public float MaxDistance { get; set; }
             public float RolloffFactor { get; set; }
             public float ReferenceDistance { get; set; }
             public float Occlusion { get; set; }
+            public AudioFilterParameters Filter { get; set; } = new();
             public float PlaybackPosition { get; set; }
             public Vector2 Velocity { get; set; }
 

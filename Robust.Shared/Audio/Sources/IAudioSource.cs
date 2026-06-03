@@ -62,6 +62,11 @@ public interface IAudioSource : IDisposable
     /// </summary>
     float Gain { get; set; }
 
+    /// <summary>
+    /// Gain multiplier used by engine fades.
+    /// </summary>
+    float FadeGain { get; set; }
+
     float MaxDistance { get; set; }
 
     float RolloffFactor { get; set; }

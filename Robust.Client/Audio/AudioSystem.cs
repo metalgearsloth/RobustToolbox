@@ -164,6 +164,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
             return;
 
         ApplyAudioParams(component.Params, component);
+        component.FadeGain = GetFadeGain(component);
         component.Source.Global = component.Global;
         ApplySourceEffect(component);
 
@@ -272,6 +273,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
 
         // Need to set all initial data for first frame.
         ApplyAudioParams(component.Params, component);
+        component.FadeGain = GetFadeGain(component);
         component.Source.Global = component.Global;
         ApplySourceEffect(component);
 
@@ -321,6 +323,7 @@ public sealed partial class AudioSystem : SharedAudioSystem
 
     public override void FrameUpdate(float frameTime)
     {
+        UpdateFades(frameTime);
         _audioFrameTimeRemaining -= frameTime;
 
         if (_audioFrameTimeRemaining > 0f)
@@ -360,6 +363,22 @@ public sealed partial class AudioSystem : SharedAudioSystem
         {
             Log.Error($"Caught exception while processing entity streams.");
             _runtimeLog.LogException(e, $"{nameof(AudioSystem)}.{nameof(FrameUpdate)}");
+        }
+    }
+
+    private void UpdateFades(float frameTime)
+    {
+        var query = AllEntityQuery<AudioComponent>();
+
+        while (query.MoveNext(out var uid, out var component))
+        {
+            if (component.FadeTargetGain == null)
+                continue;
+
+            component.FadeGain = GetFadeGain(component);
+
+            if (Timing.CurTime >= component.FadeEndTime && component.FadeTargetGain == 0f)
+                Stop(uid, component);
         }
     }
 

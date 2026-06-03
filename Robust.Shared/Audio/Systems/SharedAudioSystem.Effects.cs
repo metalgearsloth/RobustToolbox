@@ -3,6 +3,7 @@ using Robust.Shared.Audio.Components;
 using Robust.Shared.Audio.Effects;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 
 namespace Robust.Shared.Audio.Systems;
@@ -59,12 +60,12 @@ public abstract partial class SharedAudioSystem
     /// Sets a prototype-backed reverb on the specified audio source.
     /// This clears any runtime auxiliary effect slot on the source.
     /// </summary>
-    public virtual void SetReverb(EntityUid uid, AudioComponent audio, string? reverbId)
+    public virtual void SetReverb(EntityUid uid, AudioComponent audio, ProtoId<AudioReverbPrototype>? reverbId)
     {
-        if (!string.IsNullOrWhiteSpace(reverbId))
+        if (reverbId != null)
             DebugTools.Assert(ProtoMan.HasIndex<AudioReverbPrototype>(reverbId));
 
-        audio.Reverb = string.IsNullOrWhiteSpace(reverbId) ? null : reverbId;
+        audio.Reverb = reverbId;
         audio.Auxiliary = null;
         Dirty(uid, audio);
     }

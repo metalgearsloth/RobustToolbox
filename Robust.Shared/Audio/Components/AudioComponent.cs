@@ -4,6 +4,7 @@ using System.Numerics;
 using Robust.Shared.Audio.Effects;
 using Robust.Shared.Audio.Sources;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Analyzers;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
 using Robust.Shared.Prototypes;
@@ -17,7 +18,7 @@ namespace Robust.Shared.Audio.Components;
 /// <summary>
 /// Stores the audio data for an audio entity.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true, fieldDeltas: true), Access(typeof(SharedAudioSystem))]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState(true, fieldDeltas: true), AutoGenerateComponentPause, Access(typeof(SharedAudioSystem))]
 public sealed partial class AudioComponent : Component, IAudioSource
 {
     [AutoNetworkedField, DataField, Access(Other = AccessPermissions.ReadWriteExecute)]
@@ -85,7 +86,7 @@ public sealed partial class AudioComponent : Component, IAudioSource
     /// This is exclusive with <see cref="Auxiliary"/>.
     /// </summary>
     [DataField, AutoNetworkedField]
-    public string? Reverb;
+    public ProtoId<AudioReverbPrototype>? Reverb;
     
     /// Source-authored filters to apply before geometry occlusion is mixed in.
     /// </summary>
@@ -225,6 +226,25 @@ public sealed partial class AudioComponent : Component, IAudioSource
         get => Source.Gain;
         set => Source.Gain = value;
     }
+
+    [DataField]
+    public float FadeGain
+    {
+        get => Source.FadeGain;
+        set => Source.FadeGain = value;
+    }
+
+    [DataField, AutoNetworkedField]
+    public float? FadeTargetGain;
+
+    [DataField, AutoNetworkedField]
+    public float FadeStartGain = 1f;
+
+    [DataField, AutoNetworkedField, AutoPausedField]
+    public TimeSpan FadeStartTime;
+
+    [DataField, AutoNetworkedField, AutoPausedField]
+    public TimeSpan FadeEndTime;
 
     /// <summary>
     /// <see cref="IAudioSource.Occlusion"/>
