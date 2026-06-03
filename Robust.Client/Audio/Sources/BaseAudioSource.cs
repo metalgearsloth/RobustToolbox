@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using OpenTK.Audio.OpenAL;
+using Robust.Shared.Audio;
 using Robust.Client.Audio.Effects;
 using Robust.Shared.Audio.Effects;
 using Robust.Shared.Audio.Sources;
@@ -29,11 +30,14 @@ public abstract class BaseAudioSource : IAudioSource
     internal readonly AudioManager Master;
 
     /// <summary>
-    /// Prior gain that was set.
+    /// Logical source gain before derived mix factors such as occlusion are applied.
     /// </summary>
     private float _gain;
 
     private float _occlusion;
+    private float _occlusionGain = 1f;
+    private float _occlusionLowPass = 1f;
+    private AudioFilterParameters _filter = AudioFilterParameters.Default;
 
     private bool IsEfxSupported => Master.IsEfxSupported;
 
@@ -198,13 +202,7 @@ public abstract class BaseAudioSource : IAudioSource
     /// <inheritdoc />
     public float Gain
     {
-        get
-        {
-            _checkDisposed();
-            AL.GetSource(SourceHandle, ALSourcef.Gain, out var gain);
-            Master._checkAlError();
-            return gain;
-        }
+        get => _gain;
         set
         {
             if (float.IsNaN(value))
@@ -214,17 +212,8 @@ public abstract class BaseAudioSource : IAudioSource
             }
 
             _checkDisposed();
-            var priorOcclusion = 1f;
-            if (!IsEfxSupported)
-            {
-                AL.GetSource(SourceHandle, ALSourcef.Gain, out var priorGain);
-                // Default to 0 to avoid spiking audio, just means it will be muted for a frame in this case.
-                priorOcclusion = _gain == 0 ? 1f : priorGain / _gain;
-            }
-
             _gain = value;
-            AL.Source(SourceHandle, ALSourcef.Gain, _gain * priorOcclusion);
-            Master.LogALError($"Gain is {_gain:0.00} and priorOcclusion is {priorOcclusion:0.00}. EFX supported: {IsEfxSupported}");
+            ApplySourceMix();
         }
     }
 
@@ -289,20 +278,24 @@ public abstract class BaseAudioSource : IAudioSource
         set
         {
             _checkDisposed();
-            var cutoff = MathF.Exp(-value * 1);
-            var gain = MathF.Pow(cutoff, 0.1f);
-            if (IsEfxSupported)
-            {
-                SetOcclusionEfx(gain, cutoff);
-            }
-            else
-            {
-                gain *= gain * gain;
-                AL.Source(SourceHandle, ALSourcef.Gain, _gain * gain);
-            }
-
+            value = MathF.Max(value, 0f);
             _occlusion = value;
-            Master._checkAlError();
+            UpdateOcclusionMix();
+            ApplySourceMix();
+        }
+    }
+
+    /// <inheritdoc />
+    public AudioFilterParameters Filter
+    {
+        get => _filter;
+        set
+        {
+            _checkDisposed();
+            _filter = value;
+            _filter.DirectGain = Math.Clamp(_filter.DirectGain, 0f, 1f);
+            _filter.HighFrequencyGain = Math.Clamp(_filter.HighFrequencyGain, 0f, 1f);
+            ApplySourceMix();
         }
     }
 
@@ -382,6 +375,23 @@ public abstract class BaseAudioSource : IAudioSource
         ALC.EFX.Filter(FilterHandle, FilterFloat.LowpassGain, gain);
         ALC.EFX.Filter(FilterHandle, FilterFloat.LowpassGainHF, cutoff);
         AL.Source(SourceHandle, ALSourcei.EfxDirectFilter, FilterHandle);
+    }
+
+    private void UpdateOcclusionMix()
+    {
+        _occlusionGain = Math.Clamp(MathF.Exp(-_occlusion * 0.7f), 0.05f, 1f);
+        _occlusionLowPass = Math.Clamp(MathF.Exp(-_occlusion * 1.4f), 0.05f, 1f);
+    }
+
+    private void ApplySourceMix()
+    {
+        AL.Source(SourceHandle, ALSourcef.Gain, _gain * _filter.DirectGain * _occlusionGain);
+
+        var highFrequencyGain = _filter.HighFrequencyGain * _occlusionLowPass;
+        if (IsEfxSupported && (highFrequencyGain < 0.999f || FilterHandle != 0))
+            SetOcclusionEfx(1f, highFrequencyGain);
+
+        Master.LogALError($"Gain is {_gain:0.00}, filterGain is {_filter.DirectGain:0.00}, and occlusionGain is {_occlusionGain:0.00}. EFX supported: {IsEfxSupported}");
     }
 
     protected static bool AreFinite(float x, float y)

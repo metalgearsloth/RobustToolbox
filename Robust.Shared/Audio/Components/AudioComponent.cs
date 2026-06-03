@@ -6,6 +6,7 @@ using Robust.Shared.Audio.Sources;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.GameStates;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 using Robust.Shared.Serialization.Manager.Attributes;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
@@ -85,6 +86,11 @@ public sealed partial class AudioComponent : Component, IAudioSource
     /// </summary>
     [DataField, AutoNetworkedField]
     public string? Reverb;
+    
+    /// Source-authored filters to apply before geometry occlusion is mixed in.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public List<ProtoId<AudioFilterPrototype>> Filters = new();
 
     /*
      * Values for IAudioSource stored on the component and sent to IAudioSource as applicable.
@@ -229,6 +235,17 @@ public sealed partial class AudioComponent : Component, IAudioSource
     {
         get => Source.Occlusion;
         set => Source.Occlusion = value;
+    }
+
+    /// <summary>
+    /// <see cref="IAudioSource.Filter"/>
+    /// </summary>
+    [ViewVariables]
+    [Access(Other = AccessPermissions.ReadWriteExecute)]
+    public AudioFilterParameters Filter
+    {
+        get => Source.Filter;
+        set => Source.Filter = value;
     }
 
     /// <summary>
