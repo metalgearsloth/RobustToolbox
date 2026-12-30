@@ -766,7 +766,7 @@ public abstract partial class SharedPhysicsSystem
                 Vector2 pointA = Physics.Transform.Mul(xfA, manifold.LocalPoint);
                 Vector2 pointB = Physics.Transform.Mul(xfB, manifold.Points[0].LocalPoint);
 
-                if ((pointA - pointB).LengthSquared() > float.Epsilon * float.Epsilon)
+                if ((pointA - pointB).LengthSquared() > PhysicsConstants.FloatEpsilon * PhysicsConstants.FloatEpsilon)
                 {
                     normal = pointB - pointA;
                     normal = normal.Normalized();

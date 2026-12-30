@@ -2220,20 +2220,22 @@ namespace Robust.Shared.Physics
 
         internal void ShapeCast(ShapeCastInput input, long maskBits, TreeShapeCastCallback callback, ref WorldRayCastContext state)
         {
-	        if (input.Count == 0)
+	        if (input.Proxy.Count == 0)
 	        {
 		        return;
 	        }
 
-            var originAABB = new Box2(input.Points[0], input.Points[0]);
+            var proxy = input.Proxy;
+            var points = proxy.Points.AsSpan[..proxy.Count];
+            var originAABB = new Box2(points[0], points[0]);
 
-	        for (var i = 1; i < input.Count; ++i)
+	        for (var i = 1; i < points.Length; ++i)
 	        {
-		        originAABB._bottomLeft = Vector2.Min(originAABB.BottomLeft, input.Points[i]);
-		        originAABB._topRight = Vector2.Max(originAABB.TopRight, input.Points[i]);
+		        originAABB._bottomLeft = Vector2.Min(originAABB.BottomLeft, points[i]);
+		        originAABB._topRight = Vector2.Max(originAABB.TopRight, points[i]);
 	        }
 
-	        var radius = new Vector2(input.Radius, input.Radius);
+	        var radius = new Vector2(proxy.Radius, proxy.Radius);
 
 	        originAABB._bottomLeft = Vector2.Subtract(originAABB.BottomLeft, radius);
 	        originAABB._topRight = Vector2.Add(originAABB.TopRight, radius );

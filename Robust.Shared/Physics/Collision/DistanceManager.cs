@@ -105,7 +105,7 @@ internal static class DistanceManager
             Vector2 d = simplex.GetSearchDirection();
 
             // Ensure the search direction is numerically fit.
-            if (d.LengthSquared() < float.Epsilon * float.Epsilon)
+            if (d.LengthSquared() < PhysicsConstants.FloatEpsilon * PhysicsConstants.FloatEpsilon)
             {
                 // The origin is probably contained by a line segment
                 // or triangle. Thus the shapes are overlapped.
@@ -166,7 +166,7 @@ internal static class DistanceManager
         // Apply radii if requested.
         if (input.UseRadii)
         {
-            if (output.Distance < float.Epsilon)
+            if (output.Distance < PhysicsConstants.FloatEpsilon)
             {
                 // Shapes are too close to safely compute normal
                 var p = (output.PointA + output.PointB) * 0.5f;

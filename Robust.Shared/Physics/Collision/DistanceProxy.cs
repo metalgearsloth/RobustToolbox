@@ -257,7 +257,7 @@ internal struct Simplex
         {
             float metric1 = cache.Metric;
             float metric2 = GetMetric();
-            if (metric2 < 0.5f * metric1 || 2.0f * metric1 < metric2 || metric2 < float.Epsilon)
+            if (metric2 < 0.5f * metric1 || 2.0f * metric1 < metric2 || metric2 < PhysicsConstants.FloatEpsilon)
             {
                 // Reset the simplex.
                 Count = 0;

@@ -43,6 +43,6 @@ internal sealed partial class CollisionManager
 
         DistanceManager.ComputeDistance(out var output, out _, input);
 
-        return output.Distance < 10.0f * float.Epsilon;
+        return output.Distance < 10.0f * PhysicsConstants.FloatEpsilon;
     }
 }

@@ -57,7 +57,7 @@ internal sealed partial class CollisionManager
 	    Vector2 v2 = vertices[vertIndex2];
 
 	    // If the center is inside the polygon ...
-	    if (separation < float.Epsilon)
+	    if (separation < PhysicsConstants.FloatEpsilon)
 	    {
 		    manifold.PointCount = 1;
 		    manifold.Type = ManifoldType.FaceA;

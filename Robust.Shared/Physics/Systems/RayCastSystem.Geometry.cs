@@ -19,7 +19,7 @@ public sealed partial class RayCastSystem
     #region Callbacks
 
     /// <summary>
-    /// Returns every entity from the callback.
+    /// Returns every entity from the callback, including ones the cast started inside of with a fraction of 0.
     /// </summary>
     public static float RayCastAllCallback(FixtureProxy proxy, Vector2 point, Vector2 normal, float fraction, ref RayResult result)
     {
@@ -31,32 +31,28 @@ public sealed partial class RayCastSystem
     }
 
     /// <summary>
-    /// Gets the closest entity from the callback.
+    /// Gets the closest entity from the callback, ignoring ones the cast started inside of.
     /// </summary>
     public static float RayCastClosestCallback(FixtureProxy proxy, Vector2 point, Vector2 normal, float fraction, ref RayResult result)
     {
-        var add = false;
+        // Ignore initial overlap
+        if (fraction == 0f)
+            return -1f;
 
         if (result.Results.Count > 0)
         {
-            if (result.Results[0].Fraction > fraction)
-            {
-                add = true;
-                result.Results.Clear();
-            }
-        }
-        else
-        {
-            add = true;
+            var best = result.Results[0].Fraction;
+
+            if (best <= fraction)
+                return best;
+
+            result.Results.Clear();
         }
 
-        if (add)
+        result.Results.Add(new RayHit(proxy.Entity, normal, fraction)
         {
-            result.Results.Add(new RayHit(proxy.Entity, normal, fraction)
-            {
-                Point = point,
-            });
-        }
+            Point = point,
+        });
 
         return fraction;
     }
@@ -65,41 +61,48 @@ public sealed partial class RayCastSystem
 
     #region Raycast
 
-    private CastOutput RayCastShape(RayCastInput input, IPhysShape shape, Transform transform)
+    private CastOutput RayCastShape(RayCastInput input, IPhysShape shape, int childIndex, Transform transform)
     {
         var localInput = input;
         localInput.Origin = Physics.Transform.InvTransformPoint(transform, input.Origin);
         localInput.Translation = Quaternion2D.InvRotateVector(transform.Quaternion2D, input.Translation);
 
-        CastOutput output = new();
+        CastOutput output;
 
         switch (shape)
         {
-            /*
-            case b2_capsuleShape:
-                output = b2RayCastCapsule( &localInput, &shape->capsule );
-                break;
-                */
             case PhysShapeCircle circle:
                 output = RayCastCircle(localInput, circle);
                 break;
             case PolygonShape polyShape:
-            {
                 output = RayCastPolygon(localInput, (Polygon) polyShape);
-            }
                 break;
             case Polygon poly:
-            {
                 output = RayCastPolygon(localInput, poly);
-            }
+                break;
+            case SlimPolygon slim:
+                output = RayCastPolygon(localInput, new Polygon(slim));
+                break;
+            case EdgeShape edge:
+                output = RayCastSegment(localInput, edge.Vertex1, edge.Vertex2, edge.OneSided);
+                break;
+            case ChainShape chain:
+                GetChainSegment(chain, childIndex, out var v1, out var v2);
+                output = RayCastSegment(localInput, v1, v2, true);
                 break;
             default:
-                return output;
+                return new CastOutput();
         }
 
         output.Point = Physics.Transform.Mul(transform, output.Point);
         output.Normal = Quaternion2D.RotateVector(transform.Quaternion2D, output.Normal);
         return output;
+    }
+
+    private static void GetChainSegment(ChainShape chain, int childIndex, out Vector2 v1, out Vector2 v2)
+    {
+        v1 = chain.Vertices[childIndex];
+        v2 = chain.Vertices[childIndex + 1];
     }
 
     /// <summary>
@@ -123,12 +126,23 @@ public sealed partial class RayCastSystem
         }
 
         var transform = worldContext.Physics.GetLocalPhysicsTransform(proxy.Entity);
-        var output = worldContext.System.RayCastShape(input, proxy.Fixture.Shape, transform);
+
+        // Re-center on the body so the per-shape cast stays in float precision far from the origin.
+        var basePos = transform.Position;
+        var localInput = input;
+        localInput.Origin -= basePos;
+        transform.Position = Vector2.Zero;
+
+        var output = worldContext.System.RayCastShape(localInput, proxy.Fixture.Shape, proxy.ChildIndex, transform);
 
         if (output.Hit)
         {
-            // Fraction returned determines what B2Dynamictree will do, i.e. shrink the AABB or not.
-            var fraction = worldContext.fcn(proxy, output.Point, output.Normal, output.Fraction, ref worldContext.Result);
+            var fraction = worldContext.fcn(proxy, output.Point + basePos, output.Normal, output.Fraction, ref worldContext.Result);
+
+            // The callback may return -1 to skip this shape
+            if (0f <= fraction && fraction <= 1f)
+                worldContext.Fraction = fraction;
+
             return fraction;
         }
 
@@ -137,7 +151,7 @@ public sealed partial class RayCastSystem
 
     // Precision Improvements for Ray / Sphere Intersection - Ray Tracing Gems 2019
     // http://www.codercorner.com/blog/?p=321
-    internal CastOutput RayCastCircle(RayCastInput input, PhysShapeCircle shape)
+    internal static CastOutput RayCastCircle(RayCastInput input, PhysShapeCircle shape)
     {
         DebugTools.Assert(input.IsValidRay());
 
@@ -147,11 +161,23 @@ public sealed partial class RayCastSystem
 
         // Shift ray so circle center is the origin
         var s = Vector2.Subtract(input.Origin, p);
+
+        var r = shape.Radius;
+        var rr = r * r;
+
         float length = 0f;
         var d = input.Translation.GetLengthAndNormalize(ref length);
         if (length == 0.0f)
         {
             // zero length ray
+
+            if (s.LengthSquared() < rr)
+            {
+                // initial overlap
+                output.Point = input.Origin;
+                output.Hit = true;
+            }
+
             return output;
         }
 
@@ -164,8 +190,6 @@ public sealed partial class RayCastSystem
         var c = Vector2.Add(s, t * d);
 
         float cc = Vector2.Dot(c, c);
-        float r = shape.Radius;
-        float rr = r * r;
 
         if (cc > rr)
         {
@@ -180,10 +204,19 @@ public sealed partial class RayCastSystem
 
         if ( fraction < 0.0f || input.MaxFraction * length < fraction )
         {
-            // outside the range of the ray segment
+            // intersection is outside the range of the ray segment
+
+            if (s.LengthSquared() < rr)
+            {
+                // initial overlap
+                output.Point = input.Origin;
+                output.Hit = true;
+            }
+
             return output;
         }
 
+        // hit point relative to center
         var hitPoint = Vector2.Add(s, fraction * d);
 
         output.Fraction = fraction / length;
@@ -194,24 +227,25 @@ public sealed partial class RayCastSystem
         return output;
     }
 
-    private CastOutput RayCastPolygon(RayCastInput input, Polygon shape)
+    internal static CastOutput RayCastPolygon(RayCastInput input, Polygon shape)
     {
+        DebugTools.Assert(input.IsValidRay());
+
         var verts = shape._vertices.AsSpan;
-        var output = new CastOutput()
-        {
-            Fraction = 0f,
-        };
 
 	    if (shape.Radius == 0.0f)
 	    {
-		    // Put the ray into the polygon's frame of reference.
-		    var p1 = input.Origin;
+            // Shift all math to the first vertex since the polygon may be far from the origin.
+            var basePos = verts[0];
+
+		    var p1 = input.Origin - basePos;
 		    var d = input.Translation;
 
 		    float lower = 0.0f, upper = input.MaxFraction;
 
 		    var index = -1;
 
+            var output = new CastOutput();
             var norms = shape._normals.AsSpan;
 
 		    for ( var i = 0; i < shape.VertexCount; ++i )
@@ -219,11 +253,13 @@ public sealed partial class RayCastSystem
 			    // p = p1 + a * d
 			    // dot(normal, p - v) = 0
 			    // dot(normal, p1 - v) + a * dot(normal, d) = 0
-			    float numerator = Vector2.Dot(norms[i], Vector2.Subtract( verts[i], p1 ) );
-			    float denominator = Vector2.Dot(norms[i], d );
+                var vertex = verts[i] - basePos;
+			    float numerator = Vector2.Dot(norms[i], Vector2.Subtract(vertex, p1));
+			    float denominator = Vector2.Dot(norms[i], d);
 
 			    if ( denominator == 0.0f )
 			    {
+                    // Parallel and runs outside edge
 				    if ( numerator < 0.0f )
 				    {
 					    return output;
@@ -250,12 +286,9 @@ public sealed partial class RayCastSystem
 				    }
 			    }
 
-			    // The use of epsilon here causes the B2_ASSERT on lower to trip
-			    // in some cases. Apparently the use of epsilon was to make edge
-			    // shapes work, but now those are handled separately.
-			    // if (upper < lower - b2_epsilon)
 			    if ( upper < lower )
 			    {
+                    // Ray misses
 				    return output;
 			    }
 		    }
@@ -266,42 +299,40 @@ public sealed partial class RayCastSystem
 		    {
 			    output.Fraction = lower;
 			    output.Normal = norms[index];
-			    output.Point = Vector2.Add(p1, lower * d);
+			    output.Point = input.Origin + lower * d;
 			    output.Hit = true;
 		    }
+            else
+            {
+                // initial overlap
+                output.Point = input.Origin;
+                output.Hit = true;
+            }
 
 		    return output;
 	    }
 
-        Span<Vector2> proxyBVerts = new Vector2[]
-        {
-            input.Origin,
-        };
-
-        // TODO_ERIN this is not working for ray vs box (zero radii)
 	    var castInput = new ShapeCastPairInput
         {
-            ProxyA = DistanceProxy.MakeProxy(verts, shape.VertexCount, shape.Radius),
-            ProxyB = DistanceProxy.MakeProxy(proxyBVerts, 1, 0.0f),
-            TransformA = Physics.Transform.Empty,
-            TransformB = Physics.Transform.Empty,
+            ProxyA = ShapeProxy.Make(verts[..shape.VertexCount], shape.Radius),
+            ProxyB = ShapeProxy.Make(input.Origin, 0f),
+            Transform = Physics.Transform.Empty,
             TranslationB = input.Translation,
-            MaxFraction = input.MaxFraction
+            MaxFraction = input.MaxFraction,
         };
 
-        ShapeCast(ref output, castInput);
-        return output;
+        return ShapeDistance.Cast(in castInput);
     }
 
     // Ray vs line segment
-    private CastOutput RayCastSegment(RayCastInput input, EdgeShape shape, bool oneSided)
+    internal static CastOutput RayCastSegment(RayCastInput input, Vector2 v1, Vector2 v2, bool oneSided)
     {
         var output = new CastOutput();
 
         if (oneSided)
         {
             // Skip left-side collision
-            float offset = Vector2Helpers.Cross(Vector2.Subtract(input.Origin, shape.Vertex0), Vector2.Subtract( shape.Vertex1, shape.Vertex0));
+            float offset = Vector2Helpers.Cross(Vector2.Subtract(input.Origin, v1), Vector2.Subtract(v2, v1));
             if ( offset < 0.0f )
             {
                 return output;
@@ -312,8 +343,6 @@ public sealed partial class RayCastSystem
         var p1 = input.Origin;
         var d = input.Translation;
 
-        var v1 = shape.Vertex0;
-        var v2 = shape.Vertex1;
         var e = Vector2.Subtract( v2, v1 );
 
         float length = 0f;
@@ -367,7 +396,7 @@ public sealed partial class RayCastSystem
         }
 
         output.Fraction = t;
-        output.Point = Vector2.Add(p1, t * d);
+        output.Point = p;
         output.Normal = normal;
         output.Hit = true;
 
@@ -378,13 +407,15 @@ public sealed partial class RayCastSystem
 
     #region Shape
 
-    private CastOutput ShapeCastShape(ShapeCastInput input, IPhysShape shape, Transform transform)
+    private CastOutput ShapeCastShape(in ShapeCastInput input, IPhysShape shape, int childIndex, Transform transform)
     {
+        // Proxy is copied by value so the caller's points are left alone.
         var localInput = input;
+        var points = localInput.Proxy.Points.AsSpan[..localInput.Proxy.Count];
 
-        for ( int i = 0; i < localInput.Count; ++i )
+        for (var i = 0; i < points.Length; i++)
         {
-            localInput.Points[i] = Physics.Transform.MulT(transform, input.Points[i]);
+            points[i] = Physics.Transform.InvTransformPoint(transform, points[i]);
         }
 
         localInput.Translation = Quaternion2D.InvRotateVector(transform.Quaternion2D, input.Translation);
@@ -394,14 +425,43 @@ public sealed partial class RayCastSystem
         switch (shape)
         {
             case PhysShapeCircle circle:
-                output = ShapeCastCircle(localInput, circle);
+                output = ShapeCast(ShapeProxy.Make(circle.Position, circle.Radius), in localInput);
                 break;
             case PolygonShape pShape:
-                output = ShapeCastPolygon(localInput, (Polygon) pShape);
+                output = ShapeCast(ShapeProxy.Make(pShape.Vertices.AsSpan(0, pShape.VertexCount), pShape.Radius), in localInput);
                 break;
             case Polygon poly:
-                output = ShapeCastPolygon(localInput, poly);
+                output = ShapeCast(ShapeProxy.Make(poly._vertices.AsSpan[..poly.VertexCount], poly.Radius), in localInput);
                 break;
+            case SlimPolygon slim:
+                output = ShapeCast(ShapeProxy.Make(slim._vertices.AsSpan[..slim.VertexCount], slim.Radius), in localInput);
+                break;
+            case EdgeShape edge:
+                output = ShapeCast(ShapeProxy.Make(edge.Vertex1, edge.Vertex2, 0f), in localInput);
+                break;
+            case ChainShape chain:
+            {
+                GetChainSegment(chain, childIndex, out var v1, out var v2);
+
+                // Check for back side collision
+                var approximateCentroid = Vector2.Zero;
+
+                foreach (var point in points)
+                {
+                    approximateCentroid += point;
+                }
+
+                approximateCentroid /= points.Length;
+
+                if (Vector2Helpers.Cross(approximateCentroid - v1, v2 - v1) < 0f)
+                {
+                    // Shape cast starts behind
+                    return new CastOutput();
+                }
+
+                output = ShapeCast(ShapeProxy.Make(v1, v2, 0f), in localInput);
+                break;
+            }
             default:
                 return new CastOutput();
         }
@@ -409,6 +469,20 @@ public sealed partial class RayCastSystem
         output.Point = Physics.Transform.Mul(transform, output.Point);
         output.Normal = Quaternion2D.RotateVector(transform.Quaternion2D, output.Normal);
         return output;
+    }
+
+    private static CastOutput ShapeCast(in ShapeProxy proxyA, in ShapeCastInput input)
+    {
+        var pairInput = new ShapeCastPairInput
+        {
+            ProxyA = proxyA,
+            ProxyB = input.Proxy,
+            Transform = Physics.Transform.Empty,
+            TranslationB = input.Translation,
+            MaxFraction = input.MaxFraction,
+        };
+
+        return ShapeDistance.Cast(in pairInput);
     }
 
     /// <summary>
@@ -435,252 +509,32 @@ public sealed partial class RayCastSystem
         }
 
         var transform = worldContext.Physics.GetLocalPhysicsTransform(proxy.Entity);
-        var output = ShapeCastShape(input, proxy.Fixture.Shape, transform);
+
+        // Re-center on the body so the per-shape cast stays in float precision far from the origin.
+        var basePos = transform.Position;
+        var points = input.Proxy.Points.AsSpan[..input.Proxy.Count];
+
+        for (var i = 0; i < points.Length; i++)
+        {
+            points[i] -= basePos;
+        }
+
+        transform.Position = Vector2.Zero;
+
+        var output = ShapeCastShape(in input, proxy.Fixture.Shape, proxy.ChildIndex, transform);
 
         if (output.Hit)
         {
-            var fraction = worldContext.fcn(proxy, output.Point, output.Normal, output.Fraction, ref worldContext.Result);
+            var fraction = worldContext.fcn(proxy, output.Point + basePos, output.Normal, output.Fraction, ref worldContext.Result);
+
+            // The callback may return -1 to skip this shape
+            if (0f <= fraction && fraction <= 1f)
+                worldContext.Fraction = fraction;
+
             return fraction;
         }
 
         return input.MaxFraction;
-    }
-
-    // GJK-raycast
-    // Algorithm by Gino van den Bergen.
-    // "Smooth Mesh Contacts with GJK" in Game Physics Pearls. 2010
-    // todo this is failing when used to raycast a box
-    // todo this converges slowly with a radius
-    private void ShapeCast(ref CastOutput output, in ShapeCastPairInput input)
-    {
-        output.Fraction = input.MaxFraction;
-
-	    var proxyA = input.ProxyA;
-        var count = input.ProxyB.Vertices.Length;
-
-	    var xfA = input.TransformA;
-	    var xfB = input.TransformB;
-	    var xf = Physics.Transform.InvMulTransforms(xfA, xfB);
-
-	    // Put proxyB in proxyA's frame to reduce round-off error
-        var proxyBVerts = new Vector2[input.ProxyB.Vertices.Length];
-
-	    for ( int i = 0; i < count; ++i )
-	    {
-		    proxyBVerts[i] = Physics.Transform.Mul(xf, input.ProxyB.Vertices[i]);
-	    }
-
-        var proxyB = DistanceProxy.MakeProxy(proxyBVerts, count, input.ProxyB.Radius);
-
-        DebugTools.Assert(proxyB.Vertices.Length <= PhysicsConstants.MaxPolygonVertices);
-	    float radius = proxyA.Radius + proxyB.Radius;
-
-	    var r = Quaternion2D.RotateVector(xf.Quaternion2D, input.TranslationB);
-	    float lambda = 0.0f;
-	    float maxFraction = input.MaxFraction;
-
-	    // Initial simplex
-	    Simplex simplex;
-        simplex = new()
-        {
-            Count = 0,
-            V = new FixedArray4<SimplexVertex>()
-        };
-
-	    // Get an initial point in A - B
-	    int indexA = FindSupport(proxyA, -r);
-	    var wA = proxyA.Vertices[indexA];
-	    int indexB = FindSupport(proxyB, r);
-	    var wB = proxyB.Vertices[indexB];
-	    var v = Vector2.Subtract(wA, wB);
-
-	    // Sigma is the target distance between proxies
-	    const float linearSlop = PhysicsConstants.LinearSlop;
-	    var sigma = MathF.Max(linearSlop, radius - linearSlop);
-
-	    // Main iteration loop.
-	    const int k_maxIters = 20;
-	    int iter = 0;
-	    while ( iter < k_maxIters && v.Length() > sigma + 0.5f * linearSlop )
-	    {
-		    DebugTools.Assert(simplex.Count < 3);
-
-		    output.Iterations += 1;
-
-		    // Support in direction -v (A - B)
-		    indexA = FindSupport(proxyA, -v);
-		    wA = proxyA.Vertices[indexA];
-		    indexB = FindSupport(proxyB, v);
-		    wB = proxyB.Vertices[indexB];
-		    var p = Vector2.Subtract(wA, wB);
-
-		    // -v is a normal at p, normalize to work with sigma
-		    v = v.Normalized();
-
-		    // Intersect ray with plane
-		    float vp = Vector2.Dot(v, p);
-		    float vr = Vector2.Dot(v, r);
-		    if ( vp - sigma > lambda * vr )
-		    {
-			    if ( vr <= 0.0f )
-			    {
-				    // miss
-                    return;
-                }
-
-			    lambda = ( vp - sigma ) / vr;
-			    if ( lambda > maxFraction )
-			    {
-				    // too far
-                    return;
-                }
-
-			    // reset the simplex
-			    simplex.Count = 0;
-		    }
-
-		    // Reverse simplex since it works with B - A.
-		    // Shift by lambda * r because we want the closest point to the current clip point.
-		    // Note that the support point p is not shifted because we want the plane equation
-		    // to be formed in unshifted space.
-		    ref var vertex = ref simplex.V.AsSpan[simplex.Count];
-		    vertex.IndexA = indexB;
-		    vertex.WA = new Vector2(wB.X + lambda * r.X, wB.Y + lambda * r.Y);
-		    vertex.IndexB = indexA;
-		    vertex.WB = wA;
-		    vertex.W = Vector2.Subtract(vertex.WB, vertex.WA);
-		    vertex.A = 1.0f;
-		    simplex.Count += 1;
-
-		    switch (simplex.Count)
-		    {
-			    case 1:
-				    break;
-
-			    case 2:
-				    Simplex.SolveSimplex2(ref simplex);
-				    break;
-
-			    case 3:
-				    Simplex.SolveSimplex3(ref simplex);
-				    break;
-
-			    default:
-                    throw new NotImplementedException();
-		    }
-
-		    // If we have 3 points, then the origin is in the corresponding triangle.
-		    if ( simplex.Count == 3 )
-		    {
-			    // Overlap
-                // Yes this means you need to manually query for overlaps.
-			    return;
-		    }
-
-		    // Get search direction.
-		    // todo use more accurate segment perpendicular
-		    v = Simplex.ComputeSimplexClosestPoint(simplex);
-
-		    // Iteration count is equated to the number of support point calls.
-		    ++iter;
-	    }
-
-	    if ( iter == 0 || lambda == 0.0f )
-	    {
-		    // Initial overlap
-		    return;
-	    }
-
-	    // Prepare output.
-	    Vector2 pointA = Vector2.Zero, pointB = Vector2.Zero;
-	    Simplex.ComputeSimplexWitnessPoints(ref pointB, ref pointA, simplex);
-
-	    var n = (-v).Normalized();
-	    var point = new Vector2(pointA.X + proxyA.Radius * n.X, pointA.Y + proxyA.Radius * n.Y);
-
-	    output.Point = Physics.Transform.Mul(xfA, point);
-	    output.Normal = Quaternion2D.RotateVector(xfA.Quaternion2D, n);
-	    output.Fraction = lambda;
-	    output.Iterations = iter;
-	    output.Hit = true;
-    }
-
-    private int FindSupport(DistanceProxy proxy, Vector2 direction)
-    {
-        int bestIndex = 0;
-        float bestValue = Vector2.Dot(proxy.Vertices[0], direction);
-        for ( int i = 1; i < proxy.Vertices.Length; ++i )
-        {
-            float value = Vector2.Dot(proxy.Vertices[i], direction);
-            if ( value > bestValue )
-            {
-                bestIndex = i;
-                bestValue = value;
-            }
-        }
-
-        return bestIndex;
-    }
-
-    private CastOutput ShapeCastCircle(ShapeCastInput input, PhysShapeCircle shape)
-    {
-        Span<Vector2> proxyAVerts = new[]
-        {
-            shape.Position,
-        };
-
-        var pairInput = new ShapeCastPairInput
-        {
-            ProxyA = DistanceProxy.MakeProxy(proxyAVerts, 1, shape.Radius ),
-            ProxyB = DistanceProxy.MakeProxy(input.Points, input.Count, input.Radius ),
-            TransformA = Physics.Transform.Empty,
-            TransformB = Physics.Transform.Empty,
-            TranslationB = input.Translation,
-            MaxFraction = input.MaxFraction
-        };
-
-        var output = new CastOutput();
-        ShapeCast(ref output, pairInput);
-        return output;
-    }
-
-    private CastOutput ShapeCastPolygon(ShapeCastInput input, Polygon shape)
-    {
-        var pairInput = new ShapeCastPairInput
-        {
-            ProxyA = DistanceProxy.MakeProxy(shape._vertices.AsSpan, shape.VertexCount, shape.Radius),
-            ProxyB = DistanceProxy.MakeProxy(input.Points, input.Count, input.Radius),
-            TransformA = Physics.Transform.Empty,
-            TransformB = Physics.Transform.Empty,
-            TranslationB = input.Translation,
-            MaxFraction = input.MaxFraction
-        };
-
-        var output = new CastOutput();
-        ShapeCast(ref output, pairInput);
-        return output;
-    }
-
-    private CastOutput ShapeCastSegment(ShapeCastInput input, EdgeShape shape)
-    {
-        Span<Vector2> proxyAVerts = new[]
-        {
-            shape.Vertex0,
-        };
-
-        var pairInput = new ShapeCastPairInput
-        {
-            ProxyA = DistanceProxy.MakeProxy(proxyAVerts, 2, 0.0f),
-            ProxyB = DistanceProxy.MakeProxy(input.Points, input.Count, input.Radius),
-            TransformA = Physics.Transform.Empty,
-            TransformB = Physics.Transform.Empty,
-            TranslationB = input.Translation,
-            MaxFraction = input.MaxFraction
-        };
-
-        var output = new CastOutput();
-        ShapeCast(ref output, pairInput);
-        return output;
     }
 
     #endregion
@@ -698,32 +552,12 @@ internal ref struct WorldRayCastContext
     public RayResult Result;
 }
 
-internal ref struct ShapeCastPairInput
-{
-    public DistanceProxy ProxyA;
-    public DistanceProxy ProxyB;
-    public Transform TransformA;
-    public Transform TransformB;
-    public Vector2 TranslationB;
-
-    /// <summary>
-    /// The fraction of the translation to consider, typically 1
-    /// </summary>
-    public float MaxFraction;
-}
-
 internal record struct ShapeCastInput
 {
-    public Transform Origin;
-
-    /// A point cloud to cast
-    public Vector2[] Points;
-
-    /// The number of points
-    public int Count;
-
-    /// The radius around the point cloud
-    public float Radius;
+    /// <summary>
+    /// The point cloud and radius to cast.
+    /// </summary>
+    public ShapeProxy Proxy;
 
     /// The translation of the shape cast
     public Vector2 Translation;
@@ -748,7 +582,7 @@ internal record struct RayCastInput
     }
 }
 
-internal ref struct CastOutput
+internal struct CastOutput
 {
     public Vector2 Normal;
 

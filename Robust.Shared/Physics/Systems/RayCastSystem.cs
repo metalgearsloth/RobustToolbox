@@ -80,9 +80,7 @@ public sealed partial class RayCastSystem : EntitySystem
             Result = result,
         };
 
-        entity.Comp.DynamicTree.Tree.RayCastNew(input, filter.MaskBits, ref worldContext, RayCastCallback);
-        input.MaxFraction = worldContext.Fraction;
-        entity.Comp.StaticTree.Tree.RayCastNew(input, filter.MaskBits, ref worldContext, RayCastCallback);
+        RayCastTrees(entity.Comp, ref input, ref worldContext);
         result = worldContext.Result;
 
         if (sorted)
@@ -163,11 +161,51 @@ public sealed partial class RayCastSystem : EntitySystem
             Result = result,
         };
 
-        entity.Comp.DynamicTree.Tree.RayCastNew(input, filter.MaskBits, ref worldContext, RayCastCallback);
-        input.MaxFraction = worldContext.Fraction;
-        entity.Comp.StaticTree.Tree.RayCastNew(input, filter.MaskBits, ref worldContext, RayCastCallback);
+        RayCastTrees(entity.Comp, ref input, ref worldContext);
         result = worldContext.Result;
         DebugTools.Assert(result.Results.Count <= 1);
+    }
+
+    private static void RayCastTrees(BroadphaseComponent broadphase, ref RayCastInput input, ref WorldRayCastContext worldContext)
+    {
+        var flags = worldContext.Filter.Flags;
+
+        if ((flags & QueryFlags.Dynamic) != 0x0)
+        {
+            broadphase.DynamicTree.Tree.RayCastNew(input, worldContext.Filter.MaskBits, ref worldContext, RayCastCallback);
+
+            // Terminated
+            if (worldContext.Fraction == 0f)
+                return;
+
+            input.MaxFraction = worldContext.Fraction;
+        }
+
+        if ((flags & QueryFlags.Static) != 0x0)
+        {
+            broadphase.StaticTree.Tree.RayCastNew(input, worldContext.Filter.MaskBits, ref worldContext, RayCastCallback);
+        }
+    }
+
+    private void ShapeCastTrees(BroadphaseComponent broadphase, ref ShapeCastInput input, ref WorldRayCastContext worldContext)
+    {
+        var flags = worldContext.Filter.Flags;
+
+        if ((flags & QueryFlags.Static) != 0x0)
+        {
+            broadphase.StaticTree.Tree.ShapeCast(input, worldContext.Filter.MaskBits, ShapeCastCallback, ref worldContext);
+
+            // Terminated
+            if (worldContext.Fraction == 0f)
+                return;
+
+            input.MaxFraction = worldContext.Fraction;
+        }
+
+        if ((flags & QueryFlags.Dynamic) != 0x0)
+        {
+            broadphase.DynamicTree.Tree.ShapeCast(input, worldContext.Filter.MaskBits, ShapeCastCallback, ref worldContext);
+        }
     }
 
     /// <summary>
@@ -313,14 +351,10 @@ public sealed partial class RayCastSystem : EntitySystem
 
         var input = new ShapeCastInput()
         {
-            Points = new Vector2[1],
-            Count = 1,
-            Radius = circle.Radius,
+            Proxy = ShapeProxy.Make(Physics.Transform.Mul(originTransform, circle.Position), circle.Radius),
             Translation = translation,
             MaxFraction = 1f,
         };
-
-        input.Points[0] = Physics.Transform.Mul(originTransform, circle.Position);
 
         var worldContext = new WorldRayCastContext()
         {
@@ -332,9 +366,7 @@ public sealed partial class RayCastSystem : EntitySystem
             fcn = callback,
         };
 
-        entity.Comp.StaticTree.Tree.ShapeCast(input, filter.MaskBits, ShapeCastCallback, ref worldContext);
-        input.MaxFraction = worldContext.Fraction;
-        entity.Comp.DynamicTree.Tree.ShapeCast(input, filter.MaskBits, ShapeCastCallback, ref worldContext);
+        ShapeCastTrees(entity.Comp, ref input, ref worldContext);
         result = worldContext.Result;
     }
 
@@ -350,20 +382,19 @@ public sealed partial class RayCastSystem : EntitySystem
         if (!Resolve(entity.Owner, ref entity.Comp))
             return;
 
-        ShapeCastInput input = new()
+        var input = new ShapeCastInput
         {
-            Points = new Vector2[polygon.VertexCount],
+            Proxy = ShapeProxy.Make(polygon.Vertices.AsSpan(0, polygon.VertexCount), polygon.Radius),
+            Translation = translation,
+            MaxFraction = 1f,
         };
 
-        for ( int i = 0; i < polygon.VertexCount; ++i )
-        {
-            input.Points[i] = Physics.Transform.Mul(originTransform, polygon.Vertices[i]);
-        }
+        var points = input.Proxy.Points.AsSpan[..input.Proxy.Count];
 
-        input.Count = polygon.VertexCount;
-        input.Radius = polygon.Radius;
-        input.Translation = translation;
-        input.MaxFraction = 1.0f;
+        for (var i = 0; i < points.Length; i++)
+        {
+            points[i] = Physics.Transform.Mul(originTransform, points[i]);
+        }
 
         var worldContext = new WorldRayCastContext()
         {
@@ -375,17 +406,7 @@ public sealed partial class RayCastSystem : EntitySystem
             fcn = callback,
         };
 
-        if ((filter.Flags & QueryFlags.Static) == QueryFlags.Static)
-        {
-            entity.Comp.StaticTree.Tree.ShapeCast(input, filter.MaskBits, ShapeCastCallback, ref worldContext);
-            input.MaxFraction = worldContext.Fraction;
-        }
-
-        if ((filter.Flags & QueryFlags.Dynamic) == QueryFlags.Dynamic)
-        {
-            entity.Comp.DynamicTree.Tree.ShapeCast(input, filter.MaskBits, ShapeCastCallback, ref worldContext);
-        }
-
+        ShapeCastTrees(entity.Comp, ref input, ref worldContext);
         result = worldContext.Result;
     }
 

@@ -32,6 +32,8 @@ namespace Robust.Shared.Physics
 
         public const byte MaxPolygonVertices = 8;
 
+        internal const float FloatEpsilon = 1.1920929e-7f;
+
         public const float DefaultContactFriction = 0.4f;
 
         public const float DefaultRestitution = 0f;

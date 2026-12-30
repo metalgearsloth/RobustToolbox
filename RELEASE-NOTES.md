@@ -37,16 +37,21 @@ END TEMPLATE-->
 
 * `MassData.I` from `FixtureSystem.GetMassData` is now the inertia about the shape's centroid instead of the body origin.
 * The container spawn methods now raise `MapInitEvent` after the entity has been inserted or dropped instead of before while it was still in nullspace. Container and parent change eventbus handlers may now see these entities before they are map-initialized.
+* RayCastSystem casts now also report shapes they start inside of, with a fraction of 0. `RayCastClosestCallback` ignores these and custom callbacks can return -1 to do the same.
 
 ### New features
 
 * Added `TrySpawnInContainer` and `SpawnInContainerOrDrop` overloads that take a `BaseContainer`.
 * Added a `SharedContainerSystem.InsertOrDrop` overload that takes a container ID.
+* `RayCastSystem` ray and shape casts can now hit edge, chain, and `SlimPolygon` fixtures. Chains are one-sided.
 
 ### Bugfixes
 
 * Fix body inertia losing precision for fixtures far from the body origin e.g. grid chunks.
 * Fixed a server crash when a player disconnects while the PVS data of deleted entities is still being cleared.
+* Fixed RayCastSystem shape casts using the wrong position for every fixture after the first one checked.
+* Fixed RayCastSystem ray and circle casts ignoring `QueryFlags.Static` and `QueryFlags.Dynamic`.
+* Fixed RayCastSystem casts losing precision far from the origin.
 
 ### Other
 

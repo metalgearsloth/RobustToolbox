@@ -15,9 +15,20 @@ using Robust.UnitTesting.Server;
 
 namespace Robust.UnitTesting.Shared.Physics;
 
-[TestFixture]
+[TestFixture, TestOf(typeof(RayCastSystem))]
 internal sealed class RayCast_Test
 {
+    private IEntityManager _entMan = default!;
+    private RayCastSystem _rayCast = default!;
+    private MapId _mapId;
+    private EntityUid _mapUid;
+
+    private static readonly QueryFilter Filter = new()
+    {
+        LayerBits = 1,
+        MaskBits = 1,
+    };
+
     public enum SensorCastKind
     {
         RayAll,
@@ -44,24 +55,24 @@ internal sealed class RayCast_Test
     private static TestCaseData[] _shapeCases =
     {
         // Circle
-        // - Initial overlap, no shapecast
-        new(new PhysShapeCircle(0.5f, Vector2.Zero), new Transform(Vector2.UnitY / 2f, Angle.Zero), Vector2.UnitY, null),
+        // - Initial overlap, reported with a fraction of 0
+        new(new PhysShapeCircle(0.5f, Vector2.Zero), new Transform(Vector2.UnitY / 2f, Angle.Zero), Vector2.UnitY, null, true),
 
         // - Cast
-        new(new PhysShapeCircle(0.5f, Vector2.Zero), new Transform(Vector2.Zero, Angle.Zero), Vector2.UnitY, new Vector2(0f, 1f - PhysicsConstants.PolygonRadius)),
+        new(new PhysShapeCircle(0.5f, Vector2.Zero), new Transform(Vector2.Zero, Angle.Zero), Vector2.UnitY, new Vector2(0f, 1f - PhysicsConstants.PolygonRadius), false),
 
         // - Miss
-        new(new PhysShapeCircle(0.5f, Vector2.Zero), new Transform(Vector2.Zero, Angle.Zero), -Vector2.UnitY, null),
+        new(new PhysShapeCircle(0.5f, Vector2.Zero), new Transform(Vector2.Zero, Angle.Zero), -Vector2.UnitY, null, false),
 
         // Polygon
-        // - Initial overlap, no shapecast
-        new(new SlimPolygon(Box2.UnitCentered), new Transform(Vector2.UnitY / 2f, Angle.Zero), Vector2.UnitY, null),
+        // - Initial overlap, reported with a fraction of 0
+        new(new SlimPolygon(Box2.UnitCentered), new Transform(Vector2.UnitY / 2f, Angle.Zero), Vector2.UnitY, null, true),
 
-        // - Cast
-        new(new SlimPolygon(Box2.UnitCentered), new Transform(Vector2.Zero, Angle.Zero), Vector2.UnitY, new Vector2(0.5f, 1f - PhysicsConstants.PolygonRadius)),
+        // - Cast, face on face so any point along the face is valid
+        new(new SlimPolygon(Box2.UnitCentered), new Transform(Vector2.Zero, Angle.Zero), Vector2.UnitY, new Vector2(0f, 1f - PhysicsConstants.PolygonRadius), false),
 
         // - Miss
-        new(new SlimPolygon(Box2.UnitCentered), new Transform(Vector2.Zero, Angle.Zero), -Vector2.UnitY, null),
+        new(new SlimPolygon(Box2.UnitCentered), new Transform(Vector2.Zero, Angle.Zero), -Vector2.UnitY, null, false),
     };
 
     private static TestCaseData[] _sensorCases =
@@ -92,17 +103,25 @@ internal sealed class RayCast_Test
             .SetName("ShapeCast returns sensor fixtures with sensor query flag"),
     };
 
-    [Test, TestCaseSource(nameof(_rayCases))]
-    public void RayCast(Vector2 origin, Vector2 direction, Vector2? point)
+    [SetUp]
+    public void Setup()
     {
         var sim = RobustServerSimulation.NewSimulation().RegisterEntitySystems(f =>
         {
             f.LoadExtraSystemType<RayCastSystem>();
         }).InitializeInstance();
-        Setup(sim, out var mapId);
-        var raycast = sim.System<RayCastSystem>();
 
-        var hits = raycast.CastRayClosest(mapId,
+        _entMan = sim.Resolve<IEntityManager>();
+        _rayCast = _entMan.System<RayCastSystem>();
+        (_mapUid, _mapId) = sim.CreateMap();
+    }
+
+    [Test, TestCaseSource(nameof(_rayCases))]
+    public void RayCast(Vector2 origin, Vector2 direction, Vector2? point)
+    {
+        SetupWall();
+
+        var hits = _rayCast.CastRayClosest(_mapId,
             origin,
             direction,
             new QueryFilter()
@@ -121,16 +140,11 @@ internal sealed class RayCast_Test
     }
 
     [Test, TestCaseSource(nameof(_shapeCases))]
-    public void ShapeCast(IPhysShape shape, Transform origin, Vector2 direction, Vector2? point)
+    public void ShapeCast(IPhysShape shape, Transform origin, Vector2 direction, Vector2? point, bool initialOverlap)
     {
-        var sim = RobustServerSimulation.NewSimulation().RegisterEntitySystems(f =>
-        {
-            f.LoadExtraSystemType<RayCastSystem>();
-        }).InitializeInstance();
-        Setup(sim, out var mapId);
-        var raycast = sim.System<RayCastSystem>();
+        SetupWall();
 
-        var hits = raycast.CastShape(mapId,
+        var hits = _rayCast.CastShape(_mapId,
             shape,
             origin,
             direction,
@@ -140,25 +154,27 @@ internal sealed class RayCast_Test
             },
             RayCastSystem.RayCastAllCallback);
 
-        if (point == null)
+        if (initialOverlap)
+        {
+            Assert.That(hits.Hit);
+            Assert.That(hits.Results.First().Fraction, Is.EqualTo(0f));
+        }
+        else if (point == null)
         {
             Assert.That(!hits.Hit);
         }
         else
         {
-            Assert.That(hits.Results.First().Point, Is.EqualTo(point.Value));
+            var hit = hits.Results.First().Point;
+            Assert.That(hit.Y, Is.EqualTo(point.Value.Y).Within(0.0001f));
+            Assert.That(hit.X, Is.EqualTo(point.Value.X).Within(0.5f));
         }
     }
 
     [Test, TestCaseSource(nameof(_sensorCases))]
     public void SensorFixtureCasts(SensorCastKind kind, bool hardFixture, bool includeSensors)
     {
-        var sim = RobustServerSimulation.NewSimulation().RegisterEntitySystems(f =>
-        {
-            f.LoadExtraSystemType<RayCastSystem>();
-        }).InitializeInstance();
-        SetupSensorFixture(sim, out var mapId, out var target, hardFixture);
-        var raycast = sim.System<RayCastSystem>();
+        var target = SetupSensorFixture(hardFixture);
 
         var flags = QueryFlags.Dynamic | QueryFlags.Static;
         if (includeSensors)
@@ -170,7 +186,7 @@ internal sealed class RayCast_Test
             Flags = flags,
         };
 
-        var hits = CastUpwards(raycast, kind, mapId, filter);
+        var hits = CastUpwards(kind, filter);
 
         var expected = hardFixture || includeSensors
             ? new[] { target }
@@ -182,22 +198,9 @@ internal sealed class RayCast_Test
     [Test]
     public void CastsHitOffGridEntities([Values] SensorCastKind kind)
     {
-        var sim = RobustServerSimulation.NewSimulation().RegisterEntitySystems(f =>
-        {
-            f.LoadExtraSystemType<RayCastSystem>();
-        }).InitializeInstance();
+        var target = SpawnStatic(new Vector2(0.5f, 1f), new PhysShapeCircle(0.25f));
 
-        var entManager = sim.Resolve<IEntityManager>();
-        var mapUid = entManager.System<SharedMapSystem>().CreateMap(out var mapId);
-        var target = SpawnCastTarget(entManager,
-            entManager.System<FixtureSystem>(),
-            entManager.System<SharedPhysicsSystem>(),
-            mapUid,
-            new Vector2(0.5f, 1f),
-            true);
-        var raycast = sim.System<RayCastSystem>();
-
-        var hits = CastUpwards(raycast, kind, mapId, new QueryFilter { LayerBits = 1 });
+        var hits = CastUpwards(kind, new QueryFilter { LayerBits = 1 });
 
         Assert.That(hits.Results.Select(hit => hit.Entity).ToArray(), Is.EqualTo(new[] { target }));
     }
@@ -206,29 +209,18 @@ internal sealed class RayCast_Test
     public void ClosestHitFromLaterBroadphaseIsInMapCoordinates(
         [Values(SensorCastKind.RayClosest, SensorCastKind.ShapeClosest)] SensorCastKind kind)
     {
-        var sim = RobustServerSimulation.NewSimulation().RegisterEntitySystems(f =>
-        {
-            f.LoadExtraSystemType<RayCastSystem>();
-        }).InitializeInstance();
-
-        var entManager = sim.Resolve<IEntityManager>();
-        var mapSystem = entManager.System<SharedMapSystem>();
-        var fixtureSystem = entManager.System<FixtureSystem>();
-        var physicsSystem = entManager.System<SharedPhysicsSystem>();
-
-        var mapUid = mapSystem.CreateMap(out var mapId);
+        var mapSystem = _entMan.System<SharedMapSystem>();
 
         // The map's broadphase is checked first, so this hit is found first even though it's farther away.
-        SpawnCastTarget(entManager, fixtureSystem, physicsSystem, mapUid, new Vector2(0.5f, 2.5f), true);
+        SpawnStatic(new Vector2(0.5f, 2.5f), new PhysShapeCircle(0.25f));
 
         // Offset the grid so its local coordinates differ from map coordinates.
-        var grid = mapSystem.CreateGridEntity(mapId);
-        entManager.System<SharedTransformSystem>().SetLocalPosition(grid.Owner, new Vector2(5f, 0f));
+        var grid = mapSystem.CreateGridEntity(_mapId);
+        _entMan.System<SharedTransformSystem>().SetLocalPosition(grid.Owner, new Vector2(5f, 0f));
         mapSystem.SetTile(grid, new Vector2i(-5, 1), new Tile(1));
-        var closer = SpawnCastTarget(entManager, fixtureSystem, physicsSystem, grid.Owner, new Vector2(-4.5f, 1.5f), true);
+        var closer = SpawnStatic(new Vector2(-4.5f, 1.5f), new PhysShapeCircle(0.25f), parent: grid.Owner);
 
-        var raycast = sim.System<RayCastSystem>();
-        var hits = CastUpwards(raycast, kind, mapId, new QueryFilter { LayerBits = 1 });
+        var hits = CastUpwards(kind, new QueryFilter { LayerBits = 1 });
 
         Assert.That(hits.Results.Select(hit => hit.Entity).ToArray(), Is.EqualTo(new[] { closer }));
         // Where the cast reaches the closer target's circle, which has a radius of 0.25.
@@ -236,29 +228,147 @@ internal sealed class RayCast_Test
         Assert.That(hits.Results[0].Point.Y, Is.EqualTo(1.25f).Within(0.001f));
     }
 
-    private static RayResult CastUpwards(RayCastSystem raycast, SensorCastKind kind, MapId mapId, QueryFilter filter)
+
+    [Test]
+    public void TestRayCastEdge()
+    {
+        var edge = SpawnStatic(new Vector2(3f, 0f), new EdgeShape(new Vector2(0f, -1f), new Vector2(0f, 1f)));
+
+        var hits = _rayCast.CastRay(_mapId, Vector2.Zero, new Vector2(10f, 0f), Filter);
+
+        Assert.That(hits.Results.Count, Is.EqualTo(1));
+        Assert.That(hits.Results[0].Entity, Is.EqualTo(edge));
+        Assert.That(hits.Results[0].Point.X, Is.EqualTo(3f).Within(0.0001f));
+        Assert.That(hits.Results[0].Fraction, Is.EqualTo(0.3f).Within(0.0001f));
+    }
+
+    /// <summary>
+    /// Ray starting inside a shape: all hits reports it with a fraction of 0, closest skips it.
+    /// </summary>
+    [Test]
+    public void TestRayCastInitialOverlap([Values] bool polygon)
+    {
+        var inside = SpawnStatic(Vector2.Zero, polygon ? Box(1f, 1f) : new PhysShapeCircle(1f));
+        var next = SpawnStatic(new Vector2(5f, 0f), Box(0.5f, 0.5f));
+
+        var all = _rayCast.CastRay(_mapId, Vector2.Zero, new Vector2(10f, 0f), Filter);
+        Assert.That(all.Results.Count, Is.EqualTo(2));
+        Assert.That(all.Results[0].Entity, Is.EqualTo(inside));
+        Assert.That(all.Results[0].Fraction, Is.EqualTo(0f));
+        Assert.That(all.Results[1].Entity, Is.EqualTo(next));
+
+        var closestHit = _rayCast.CastRayClosest(_mapId, Vector2.Zero, new Vector2(10f, 0f), Filter);
+        Assert.That(closestHit.Results.Count, Is.EqualTo(1));
+        Assert.That(closestHit.Results[0].Entity, Is.EqualTo(next));
+    }
+
+    /// <summary>
+    /// Ray casts against rounded polygons go through the shape cast, check it lands on the skin.
+    /// </summary>
+    [Test]
+    public void TestRayCastRoundedBox([Values(0f, 0.3f, -0.45f)] float y)
+    {
+        SpawnStatic(new Vector2(5f, 0f), Box(0.5f, 0.5f));
+
+        var hit = _rayCast.CastRayClosest(_mapId, new Vector2(0f, y), new Vector2(10f, 0f), Filter);
+
+        Assert.That(hit.Hit);
+        Assert.That(hit.Results[0].Point.X, Is.EqualTo(4.5f - PhysicsConstants.PolygonRadius).Within(0.001f));
+        Assert.That(hit.Results[0].Point.Y, Is.EqualTo(y).Within(0.001f));
+    }
+
+    /// <summary>
+    /// Edges can be hit from either side.
+    /// </summary>
+    [Test]
+    public void TestShapeCastEdge([Values] bool polygon, [Values] bool flip)
+    {
+        var edge = SpawnStatic(new Vector2(3f, 0f), new EdgeShape(new Vector2(0f, -1f), new Vector2(0f, 1f)));
+        IPhysShape shape = polygon ? Box(0.25f, 0.25f) : new PhysShapeCircle(0.25f);
+
+        var hits = _rayCast.CastShape(_mapId,
+            shape,
+            new Transform(new Vector2(flip ? 6f : 0f, 0f), 0f),
+            new Vector2(flip ? -10f : 10f, 0f),
+            Filter,
+            RayCastSystem.RayCastAllCallback);
+
+        var radius = 0.25f + (polygon ? PhysicsConstants.PolygonRadius : 0f);
+
+        Assert.That(hits.Results, Has.Count.EqualTo(1));
+        Assert.That(hits.Results[0].Entity, Is.EqualTo(edge));
+        Assert.That(hits.Results[0].Point.X, Is.EqualTo(3f).Within(0.01f));
+        Assert.That(hits.Results[0].Fraction, Is.EqualTo((3f - radius) / 10f).Within(0.002f));
+    }
+
+    /// <summary>
+    /// Should hit the segment that's below the cast and not another one on the chain.
+    /// </summary>
+    [Test]
+    public void TestShapeCastChain([Values] bool polygon, [Values(3f, -1f)] float x)
+    {
+        SpawnChain();
+        IPhysShape shape = polygon ? Box(0.25f, 0.25f) : new PhysShapeCircle(0.25f);
+
+        var hits = _rayCast.CastShape(_mapId,
+            shape,
+            new Transform(new Vector2(x, 3f), 0f),
+            new Vector2(0f, -5f),
+            Filter,
+            RayCastSystem.RayCastAllCallback);
+
+        var height = x > 0f ? 0f : 1f;
+        var radius = 0.25f + (polygon ? PhysicsConstants.PolygonRadius : 0f);
+
+        Assert.That(hits.Results, Has.Count.EqualTo(1));
+        Assert.That(hits.Results[0].Point.X, Is.EqualTo(x).Within(0.26f));
+        Assert.That(hits.Results[0].Point.Y, Is.EqualTo(height).Within(0.01f));
+        Assert.That(hits.Results[0].Fraction, Is.EqualTo((3f - height - radius) / 5f).Within(0.004f));
+    }
+
+    /// <summary>
+    /// Chains are one-sided.
+    /// </summary>
+    [Test]
+    public void TestShapeCastBehindChain([Values] bool polygon, [Values(3f, -1f)] float x)
+    {
+        SpawnChain();
+        IPhysShape shape = polygon ? Box(0.25f, 0.25f) : new PhysShapeCircle(0.25f);
+
+        var hits = _rayCast.CastShape(_mapId,
+            shape,
+            new Transform(new Vector2(x, -3f), 0f),
+            new Vector2(0f, 6f),
+            Filter,
+            RayCastSystem.RayCastAllCallback);
+
+        Assert.That(hits.Hit, Is.False);
+    }
+
+
+    private RayResult CastUpwards(SensorCastKind kind, QueryFilter filter)
     {
         return kind switch
         {
-            SensorCastKind.RayAll => raycast.CastRay(
-                mapId,
+            SensorCastKind.RayAll => _rayCast.CastRay(
+                _mapId,
                 Vector2.UnitX / 2f,
                 Vector2.UnitY * 3f,
                 filter),
-            SensorCastKind.RayClosest => raycast.CastRayClosest(
-                mapId,
+            SensorCastKind.RayClosest => _rayCast.CastRayClosest(
+                _mapId,
                 Vector2.UnitX / 2f,
                 Vector2.UnitY * 3f,
                 filter),
-            SensorCastKind.Shape => raycast.CastShape(
-                mapId,
+            SensorCastKind.Shape => _rayCast.CastShape(
+                _mapId,
                 new PhysShapeCircle(0.1f),
                 new Transform(Vector2.UnitX / 2f, Angle.Zero),
                 Vector2.UnitY * 3f,
                 filter,
                 RayCastSystem.RayCastAllCallback),
-            SensorCastKind.ShapeClosest => raycast.CastShape(
-                mapId,
+            SensorCastKind.ShapeClosest => _rayCast.CastShape(
+                _mapId,
                 new PhysShapeCircle(0.1f),
                 new Transform(Vector2.UnitX / 2f, Angle.Zero),
                 Vector2.UnitY * 3f,
@@ -268,14 +378,10 @@ internal sealed class RayCast_Test
         };
     }
 
-    private void Setup(ISimulation sim, out MapId mapId)
+    private void SetupWall()
     {
-        var entManager = sim.Resolve<IEntityManager>();
-        var mapSystem = entManager.System<SharedMapSystem>();
-
-        mapSystem.CreateMap(out mapId);
-
-        var grid = mapSystem.CreateGridEntity(mapId);
+        var mapSystem = _entMan.System<SharedMapSystem>();
+        var grid = mapSystem.CreateGridEntity(_mapId);
 
         for (var i = 0; i < 3; i++)
         {
@@ -283,52 +389,52 @@ internal sealed class RayCast_Test
         }
 
         // Spawn a wall in the middle tile.
-        var wall = entManager.SpawnAttachedTo(null, new EntityCoordinates(grid.Owner, new Vector2(1.5f, 0.5f)));
-
-        var physics = entManager.AddComponent<PhysicsComponent>(wall);
-        var poly = new PolygonShape();
-        poly.SetAsBox(Box2.UnitCentered);
-        entManager.System<FixtureSystem>().CreateFixture(wall, "fix1", new Fixture(poly, 1, 1, true));
-
-        entManager.System<SharedPhysicsSystem>().SetCanCollide(wall, true, body: physics);
-        Assert.That(physics.CanCollide);
+        SpawnStatic(new Vector2(1.5f, 0.5f), Box(0.5f, 0.5f), parent: grid.Owner);
 
         // Rotate it to be vertical
-        entManager.System<SharedTransformSystem>().SetLocalRotation(grid.Owner, Angle.FromDegrees(90));
-        entManager.System<SharedTransformSystem>().SetLocalPosition(grid.Owner, Vector2.UnitX / 2f);
+        _entMan.System<SharedTransformSystem>().SetLocalRotation(grid.Owner, Angle.FromDegrees(90));
+        _entMan.System<SharedTransformSystem>().SetLocalPosition(grid.Owner, Vector2.UnitX / 2f);
     }
 
-    private void SetupSensorFixture(ISimulation sim, out MapId mapId, out EntityUid target, bool hard)
+    private EntityUid SetupSensorFixture(bool hard)
     {
-        var entManager = sim.Resolve<IEntityManager>();
-        var mapSystem = entManager.System<SharedMapSystem>();
-        var fixtureSystem = entManager.System<FixtureSystem>();
-        var physicsSystem = entManager.System<SharedPhysicsSystem>();
-
-        mapSystem.CreateMap(out mapId);
-        var grid = mapSystem.CreateGridEntity(mapId);
+        var mapSystem = _entMan.System<SharedMapSystem>();
+        var grid = mapSystem.CreateGridEntity(_mapId);
 
         for (var i = 0; i < 3; i++)
         {
             mapSystem.SetTile(grid, new Vector2i(0, i), new Tile(1));
         }
 
-        target = SpawnCastTarget(entManager, fixtureSystem, physicsSystem, grid.Owner, new Vector2(0.5f, 1f), hard);
+        return SpawnStatic(new Vector2(0.5f, 1f), new PhysShapeCircle(0.25f), hard, grid.Owner);
     }
 
-    private EntityUid SpawnCastTarget(
-        IEntityManager entManager,
-        FixtureSystem fixtureSystem,
-        SharedPhysicsSystem physicsSystem,
-        EntityUid parent,
-        Vector2 position,
-        bool hard)
+    private EntityUid SpawnStatic(Vector2 position, IPhysShape shape, bool hard = true, EntityUid? parent = null)
     {
-        var uid = entManager.SpawnAttachedTo(null, new EntityCoordinates(parent, position));
-        var physics = entManager.AddComponent<PhysicsComponent>(uid);
-        fixtureSystem.CreateFixture(uid, "fix1", new Fixture(new PhysShapeCircle(0.25f), 1, 1, hard));
-        physicsSystem.SetCanCollide(uid, true, body: physics);
-        Assert.That(physics.CanCollide);
+        var uid = _entMan.SpawnAttachedTo(null, new EntityCoordinates(parent ?? _mapUid, position));
+        var body = _entMan.AddComponent<PhysicsComponent>(uid);
+        _entMan.System<FixtureSystem>().CreateFixture(uid, "fix1", new Fixture(shape, 1, 1, hard), body: body);
+        _entMan.System<SharedPhysicsSystem>().SetCanCollide(uid, true, body: body);
+        Assert.That(body.CanCollide);
         return uid;
+    }
+
+    private static PolygonShape Box(float halfWidth, float halfHeight)
+    {
+        var shape = new PolygonShape();
+        shape.SetAsBox(halfWidth, halfHeight);
+        return shape;
+    }
+
+    /// <summary>
+    /// Going right to left the front of the chain is up, with the left side a step higher.
+    /// </summary>
+    private void SpawnChain()
+    {
+        var chain = new ChainShape();
+        chain.CreateChain([new(4f, 0f), new(2f, 0f), new(0f, 1f), new(-2f, 1f), new(-4f, 1f)],
+            new Vector2(6f, 0f),
+            new Vector2(-6f, 1f));
+        SpawnStatic(Vector2.Zero, chain);
     }
 }
