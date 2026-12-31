@@ -328,6 +328,15 @@ namespace Robust.Client.Graphics.Clyde
                                 continue;
 
                             var neighborIndices = new Vector2i(gridX + nx, gridY + ny);
+
+                            // Several chunks can border the same cell of a missing chunk.
+                            // Each one only draws the edges of its own tiles there so none get drawn twice.
+                            if (cellChunk != chunk.Indices &&
+                                SharedMapSystem.GetChunkIndices(neighborIndices, chunkSize) != chunk.Indices)
+                            {
+                                continue;
+                            }
+
                             if (!maps.TryGetTile(grid.Comp, neighborIndices, out var neighborTile))
                                 neighborTile = Tile.Empty;
 
